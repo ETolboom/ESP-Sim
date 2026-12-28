@@ -88,7 +88,14 @@ impl Phone {
         io.random(&mut nonce);
         self.write_counter += 1;
         let mut wire = [0u8; 200];
-        let w = ypso_seal(&self.key, p, self.reboot, self.write_counter, &nonce, &mut wire);
+        let w = ypso_seal(
+            &self.key,
+            p,
+            self.reboot,
+            self.write_counter,
+            &nonce,
+            &mut wire,
+        );
         let frames = w.div_ceil(19) as u8;
         let mut rc = 0;
         for f in 0..frames {
@@ -105,7 +112,13 @@ impl Phone {
         rc
     }
 
-    fn read(&mut self, y: &mut YpsoPump, io: &mut TestIo, c: YpsoChr, out: &mut [u8]) -> Result<usize, u8> {
+    fn read(
+        &mut self,
+        y: &mut YpsoPump,
+        io: &mut TestIo,
+        c: YpsoChr,
+        out: &mut [u8],
+    ) -> Result<usize, u8> {
         let mut pkt = [0u8; 32];
         let len = y.on_read(c, io, &mut pkt)?;
         if !self.encrypted {
@@ -273,9 +286,18 @@ fn test_ypso_serial() {
         let mac = ypso_ble_address(st.serial).unwrap();
         assert_eq!(&mac[0..3], &[0xEC, 0x2A, 0xF0]);
     }
-    assert_eq!(ypso_ble_address(10_054_321), Some([0xEC, 0x2A, 0xF0, 0x00, 0xD4, 0x31]));
-    assert_eq!(ypso_ble_address(10_155_555), Some([0xEC, 0x2A, 0xF0, 0x02, 0x5F, 0xA3]));
-    assert_eq!(ypso_ble_address(21_684_948), Some([0xEC, 0x2A, 0xF0, 0xB2, 0x4C, 0x54]));
+    assert_eq!(
+        ypso_ble_address(10_054_321),
+        Some([0xEC, 0x2A, 0xF0, 0x00, 0xD4, 0x31])
+    );
+    assert_eq!(
+        ypso_ble_address(10_155_555),
+        Some([0xEC, 0x2A, 0xF0, 0x02, 0x5F, 0xA3])
+    );
+    assert_eq!(
+        ypso_ble_address(21_684_948),
+        Some([0xEC, 0x2A, 0xF0, 0xB2, 0x4C, 0x54])
+    );
     assert_eq!(ypso_ble_address(33_668_575), None);
     assert_eq!(ypso_ble_address(9_999_999), None);
 }
@@ -306,14 +328,26 @@ fn test_ypso_encrypted() {
     assert_eq!(y.on_read(YpsoChr::ControlVersion, &mut io, &mut v), Ok(3));
     assert_eq!(&v[..3], b"1.4");
 
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Err(status::INSUFFICIENT_AUTHORIZATION));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Err(status::INSUFFICIENT_AUTHORIZATION)
+    );
     assert_eq!(y.on_write(YpsoChr::AuthPassword, &[0; 16], &mut io), 0);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Err(status::INSUFFICIENT_AUTHORIZATION));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Err(status::INSUFFICIENT_AUTHORIZATION)
+    );
     assert_eq!(y.on_write(YpsoChr::AuthPassword, &pw, &mut io), 0);
 
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Ok(20));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Ok(20)
+    );
     assert_eq!(v[0], 0x0a);
-    assert_eq!((le32(&v[1..5]), v[5], le32(&v[6..10]), le32(&v[10..14])), (16_000, 5, 80, 100));
+    assert_eq!(
+        (le32(&v[1..5]), v[5], le32(&v[6..10]), le32(&v[10..14])),
+        (16_000, 5, 80, 100)
+    );
     assert_eq!(ypso_crc16(&v[..18]), le16(&v[18..20]));
     ph.write_counter = ph.read_counter;
 
@@ -321,11 +355,18 @@ fn test_ypso_encrypted() {
     let hi = ph.read_setting(&mut y, &mut io, 63) as u32;
     assert_eq!((hi << 16) | u32::from(lo), 12_345_678);
     assert_eq!(ph.read_setting(&mut y, &mut io, 14), 80);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(99)), status::INVALID_ID);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(99)),
+        status::INVALID_ID
+    );
 
     // 6-frame GetBolusStatus
     let mut pkt = [0u8; 32];
-    assert_eq!(y.on_read(YpsoChr::GetBolusStatus, &mut io, &mut pkt).unwrap(), 20);
+    assert_eq!(
+        y.on_read(YpsoChr::GetBolusStatus, &mut io, &mut pkt)
+            .unwrap(),
+        20
+    );
     assert_eq!(pkt[0], 0x16);
     for rest in 2..=6u8 {
         assert!(y.on_read(YpsoChr::ExtendedRead, &mut io, &mut pkt).is_ok());
@@ -340,15 +381,26 @@ fn test_ypso_encrypted() {
     let crc = ypso_crc16(&b[..13]);
     b[13..15].copy_from_slice(&crc.to_le_bytes());
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b), 0);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b), status::COMMAND_FAILED);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b),
+        status::COMMAND_FAILED
+    );
     b[13] ^= 1;
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b), status::VALUE_CORRUPT);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b),
+        status::VALUE_CORRUPT
+    );
     run(&mut y, &mut io, 10);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v), Ok(44));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v),
+        Ok(44)
+    );
     assert_eq!(ypso_crc16(&v[..42]), le16(&v[42..44]));
     assert_eq!((v[0], le32(&v[5..9]), le32(&v[9..13])), (1, 50, 200));
     run(&mut y, &mut io, 40);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v)
+        .is_ok());
     assert_eq!(le32(&v[5..9]), le32(&v[9..13]));
     assert!(y.st.reservoir <= 16_000 - 200);
 
@@ -357,27 +409,42 @@ fn test_ypso_encrypted() {
     t[0..8].copy_from_slice(&safevar(150));
     t[8..16].copy_from_slice(&safevar(30));
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), 0);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), status::INTERNAL_ERROR);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v).is_ok());
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t),
+        status::INTERNAL_ERROR
+    );
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v)
+        .is_ok());
     assert_eq!((le32(&v[10..14]), le32(&v[14..18])), (150, 30));
     t[0..8].copy_from_slice(&safevar(100));
     t[8..16].copy_from_slice(&safevar(0));
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v)
+        .is_ok());
     assert_eq!(le32(&v[10..14]), 100);
     t[0..8].copy_from_slice(&safevar(150));
     t[8..16].copy_from_slice(&safevar(20));
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), status::VALUE_INVALID);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t),
+        status::VALUE_INVALID
+    );
     assert_eq!(ph.read_setting(&mut y, &mut io, 116), 500);
     assert_eq!(ph.read_setting(&mut y, &mut io, 117), 1440);
     assert_eq!(ph.read_setting(&mut y, &mut io, 118), 500);
     t[0..8].copy_from_slice(&safevar(510));
     t[8..16].copy_from_slice(&safevar(30));
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), status::VALUE_INVALID);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t),
+        status::VALUE_INVALID
+    );
     t[0..8].copy_from_slice(&safevar(500));
     t[8..16].copy_from_slice(&safevar(1440));
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v)
+        .is_ok());
     assert_eq!(le32(&v[10..14]), 500);
     t[0..8].copy_from_slice(&safevar(100));
     t[8..16].copy_from_slice(&safevar(0));
@@ -392,42 +459,78 @@ fn test_ypso_encrypted() {
     b[13..15].copy_from_slice(&crc.to_le_bytes());
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b), 0);
     run(&mut y, &mut io, 15 * 60);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v).is_ok());
-    assert!(le32(&v[14..18]) != 0 && le32(&v[22..26]) == 100 && le32(&v[18..22]) == 50 && le32(&v[38..42]) == 30);
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v)
+        .is_ok());
+    assert!(
+        le32(&v[14..18]) != 0
+            && le32(&v[22..26]) == 100
+            && le32(&v[18..22]) == 50
+            && le32(&v[38..42]) == 30
+    );
     run(&mut y, &mut io, 16 * 60);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v)
+        .is_ok());
     assert_eq!(le32(&v[14..18]), 0);
 
     // History
     assert_eq!(ph.read(&mut y, &mut io, YpsoChr::EventCount, &mut v), Ok(8));
     let count = le32(&v[0..4]) as i32;
     assert_eq!(count, 4);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v), Ok(19));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v),
+        Ok(19)
+    );
     assert_eq!(ypso_crc16(&v[..17]), le16(&v[17..19]));
     assert_eq!((v[4], le16(&v[5..7]), le16(&v[15..17])), (3, 100, 0));
-    assert!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::EventValue, &mut v)
+        .is_ok());
     assert_eq!((v[4], le16(&v[15..17])), (32, 1));
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(3)), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v).is_ok());
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(3)),
+        0
+    );
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::EventValue, &mut v)
+        .is_ok());
     assert_eq!((v[4], le16(&v[5..7])), (2, 200));
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(count)), status::ENTRY_INDEX_INVALID);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(count)),
+        status::ENTRY_INDEX_INVALID
+    );
 
     // Clock
     assert_eq!(ph.read(&mut y, &mut io, YpsoChr::SystemDate, &mut v), Ok(4));
     assert_eq!(le16(&v[0..2]), 2027);
     assert_eq!(ph.read(&mut y, &mut io, YpsoChr::SystemTime, &mut v), Ok(3));
     assert!(v[0] < 24);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SystemTime, &[12, 0, 0]), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::SystemTime, &mut v).is_ok());
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SystemTime, &[12, 0, 0]),
+        0
+    );
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::SystemTime, &mut v)
+        .is_ok());
     assert!(v[0] == 12 && v[1] == 0 && v[2] <= 1);
 
     // Counters and wrong key
     ph.write_counter -= 5;
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)), status::COUNTER_ERROR);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)),
+        status::COUNTER_ERROR
+    );
     ph.write_counter += 100;
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)), 0);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)),
+        0
+    );
     ph.key[0] ^= 1;
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)), status::ENCRYPTION_FAILED);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)),
+        status::ENCRYPTION_FAILED
+    );
     ph.key[0] ^= 1;
 
     // Reboot
@@ -435,9 +538,14 @@ fn test_ypso_encrypted() {
     y.reboot(&mut io);
     y.on_connect(&mut io);
     assert_eq!(y.on_write(YpsoChr::AuthPassword, &pw, &mut io), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v)
+        .is_ok());
     assert_eq!(ph.reboot, initial_reboot + 1);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)), 0);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::SettingId, &safevar(1)),
+        0
+    );
 
     // Suspended: no bolus
     y.set_suspended(true, &mut io);
@@ -446,8 +554,13 @@ fn test_ypso_encrypted() {
     b[12] = 0x01;
     let crc = ypso_crc16(&b[..13]);
     b[13..15].copy_from_slice(&crc.to_le_bytes());
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b), status::COMMAND_FAILED);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v).is_ok());
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &b),
+        status::COMMAND_FAILED
+    );
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v)
+        .is_ok());
     assert_eq!(v[0], 0x03);
 }
 
@@ -471,8 +584,14 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     assert!(y.on_read(YpsoChr::ExtendedRead, &mut io, &mut v).is_err());
     assert_eq!(y.on_write(YpsoChr::AuthPassword, &pw, &mut io), 0);
     assert_eq!(ph.read_setting(&mut y, &mut io, 2), 10);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Ok(18));
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v), Ok(13));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Ok(18)
+    );
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v),
+        Ok(13)
+    );
 
     let mut ext = [0u8; 15];
     ext[4] = 100;
@@ -480,11 +599,19 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     ext[12] = 2;
     let ec = ypso_crc16(&ext[..13]);
     ext[13..15].copy_from_slice(&ec.to_le_bytes());
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &ext), status::VALUE_CORRUPT);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &ext),
+        status::VALUE_CORRUPT
+    );
 
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &safevar(100)), 0);
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::StartStopBolus, &safevar(100)),
+        0
+    );
     run(&mut y, &mut io, 30);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::GetBolusStatus, &mut v)
+        .is_ok());
     assert_eq!((le32(&v[1..5]), le32(&v[5..9])), (100, 100));
 
     assert_eq!(YpsoFw::V65.info().tbr_step, 1);
@@ -496,19 +623,38 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     t[8..16].copy_from_slice(&safevar(30));
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), 0);
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::EventIndex, &[0, 0]), 0);
-    assert_eq!(ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(0)), status::VALUE_INVALID);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v), Ok(19));
+    assert_eq!(
+        ph.write(&mut y, &mut io, YpsoChr::EventIndex, &safevar(0)),
+        status::VALUE_INVALID
+    );
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v),
+        Ok(19)
+    );
     assert_eq!((v[4], le16(&v[5..7]), le16(&v[7..9])), (9, 150, 30));
     let (tbr_t, tbr_seq) = (le32(&v[0..4]), le32(&v[11..15]));
-    assert!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v).is_ok());
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::EventValue, &mut v)
+        .is_ok());
     assert_eq!((v[4], le16(&v[5..7])), (2, 100));
     run(&mut y, &mut io, 300);
     t[0..8].copy_from_slice(&safevar(100));
     t[8..16].copy_from_slice(&safevar(0));
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::StartStopTbr, &t), 0);
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::EventIndex, &[0, 0]), 0);
-    assert!(ph.read(&mut y, &mut io, YpsoChr::EventValue, &mut v).is_ok());
-    assert_eq!((v[4], le32(&v[11..15]), le32(&v[0..4]), le16(&v[5..7]), le16(&v[7..9])), (32, tbr_seq, tbr_t, 150, 5));
+    assert!(ph
+        .read(&mut y, &mut io, YpsoChr::EventValue, &mut v)
+        .is_ok());
+    assert_eq!(
+        (
+            v[4],
+            le32(&v[11..15]),
+            le32(&v[0..4]),
+            le16(&v[5..7]),
+            le16(&v[7..9])
+        ),
+        (32, tbr_seq, tbr_t, 150, 5)
+    );
 
     // Open mode
     y.set_open(true);
@@ -521,7 +667,10 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     y.set_open(false);
     y.on_disconnect(&mut io);
     y.on_connect(&mut io);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Err(status::INSUFFICIENT_AUTHORIZATION));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Err(status::INSUFFICIENT_AUTHORIZATION)
+    );
 
     // Cartridge change and run-dry alarm
     let st = YpsoState::fresh(YpsoFw::V65, &mut |b| io.random(b));
@@ -538,7 +687,10 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     assert_eq!(ph.read(&mut y, &mut io, YpsoChr::AlarmCount, &mut v), Ok(8));
     assert_eq!(le32(&v[0..4]), 1);
     assert_eq!(ph.write(&mut y, &mut io, YpsoChr::AlarmIndex, &[0, 0]), 0);
-    assert_eq!(ph.read(&mut y, &mut io, YpsoChr::AlarmValue, &mut v), Ok(19));
+    assert_eq!(
+        ph.read(&mut y, &mut io, YpsoChr::AlarmValue, &mut v),
+        Ok(19)
+    );
     assert_eq!(v[4], 104);
     assert!(y.prime_line(1000, &mut io).is_some());
     assert!(y.change_cartridge(16_000, &mut io).is_none());
@@ -557,7 +709,10 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     assert!(y.clock_to_local(&mut io));
     assert_eq!(y.st.clock_offset, 0);
     assert_eq!(usize::from(y.st.n_events), before + 2);
-    assert_eq!((y.st.events[before].ev_type, y.st.events[before + 1].ev_type), (12, 13));
+    assert_eq!(
+        (y.st.events[before].ev_type, y.st.events[before + 1].ev_type),
+        (12, 13)
+    );
     assert!(!y.clock_to_local(&mut io));
     let res = y.st.reservoir;
     io.now += 5 * 86400;
@@ -591,7 +746,10 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
         read_counter: 0,
         encrypted: true,
     };
-    assert_eq!(ph_enc.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v), Ok(20));
+    assert_eq!(
+        ph_enc.read(&mut y, &mut io, YpsoChr::GetSystemStatus, &mut v),
+        Ok(20)
+    );
     assert_eq!(ph_enc.read_setting(&mut y, &mut io, 2), 10);
     let (rc, _) = write_blob(&mut y, &mut io, &offer, &server_priv, 1_800_000_000_001);
     assert_eq!(rc, status::ENCRYPTION_FAILED);
@@ -601,5 +759,8 @@ fn test_ypso_clear_open_cartridge_clock_and_kx() {
     y.set_open(false);
     y.on_disconnect(&mut io);
     y.on_connect(&mut io);
-    assert_eq!(y.on_read(YpsoChr::NewPublicKey, &mut io, &mut v), Err(status::INSUFFICIENT_AUTHORIZATION));
+    assert_eq!(
+        y.on_read(YpsoChr::NewPublicKey, &mut io, &mut v),
+        Err(status::INSUFFICIENT_AUTHORIZATION)
+    );
 }

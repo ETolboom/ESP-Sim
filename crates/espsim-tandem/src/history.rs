@@ -52,7 +52,13 @@ fn put_f32(dst: &mut [u8], v: f64) {
 }
 
 impl TandemPump {
-    fn add_history(&mut self, io: &dyn TandemIo, rec_type: u16, at_ms: i64, payload: &[u8; PAYLOAD]) {
+    fn add_history(
+        &mut self,
+        io: &dyn TandemIo,
+        rec_type: u16,
+        at_ms: i64,
+        payload: &[u8; PAYLOAD],
+    ) {
         let stamp = self.pump_time_at(io, at_ms);
         let idx = (self.st.history_next as usize) % TD_HISTORY_SAVED;
         let slot = &mut self.st.history[idx];

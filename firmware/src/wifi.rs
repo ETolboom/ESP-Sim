@@ -35,19 +35,11 @@ pub fn ap_credentials() -> (String, String) {
 }
 
 pub fn sta_joined() -> bool {
-    STATE
-        .lock()
-        .unwrap()
-        .as_ref()
-        .is_some_and(|s| s.sta_joined)
+    STATE.lock().unwrap().as_ref().is_some_and(|s| s.sta_joined)
 }
 
 pub fn ap_active() -> bool {
-    STATE
-        .lock()
-        .unwrap()
-        .as_ref()
-        .is_some_and(|s| s.ap_started)
+    STATE.lock().unwrap().as_ref().is_some_and(|s| s.ap_started)
 }
 
 pub fn saved_ssid() -> String {
@@ -109,12 +101,13 @@ fn start_ap() -> bool {
         ap_cfg.ap.channel = 1;
         ap_cfg.ap.max_connection = 4;
         ap_cfg.ap.authmode = sys::wifi_auth_mode_t_WIFI_AUTH_WPA2_PSK;
-        if !wifi_ok(sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_AP), "AP mode")
-            || !wifi_ok(
-                sys::esp_wifi_set_config(sys::wifi_interface_t_WIFI_IF_AP, &mut ap_cfg),
-                "AP config",
-            )
-            || !wifi_ok(sys::esp_wifi_start(), "AP start")
+        if !wifi_ok(
+            sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_AP),
+            "AP mode",
+        ) || !wifi_ok(
+            sys::esp_wifi_set_config(sys::wifi_interface_t_WIFI_IF_AP, &mut ap_cfg),
+            "AP config",
+        ) || !wifi_ok(sys::esp_wifi_start(), "AP start")
         {
             return false;
         }
@@ -170,7 +163,13 @@ extern "C" fn on_time_sync(_tv: *mut sys::timeval) {
 
 fn on_got_ip(addr: u32) {
     let b = addr.to_le_bytes();
-    log::warn!("wifi: control panel at http://{}.{}.{}.{}/", b[0], b[1], b[2], b[3]);
+    log::warn!(
+        "wifi: control panel at http://{}.{}.{}.{}/",
+        b[0],
+        b[1],
+        b[2],
+        b[3]
+    );
     let need_sntp = {
         let mut guard = STATE.lock().unwrap();
         if let Some(ref mut s) = *guard {
@@ -237,12 +236,18 @@ fn do_action(action: WifiAction, now: i64) {
             set_station(sys::wifi_mode_t_WIFI_MODE_APSTA);
         }
         WifiAction::EndTry => unsafe {
-            wifi_ok(sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_AP), "AP only");
+            wifi_ok(
+                sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_AP),
+                "AP only",
+            );
         },
         WifiAction::StopAp => {
             log::warn!("wifi: joined \"{ssid}\": AP off");
             unsafe {
-                wifi_ok(sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_STA), "STA only");
+                wifi_ok(
+                    sys::esp_wifi_set_mode(sys::wifi_mode_t_WIFI_MODE_STA),
+                    "STA only",
+                );
             }
             if let Some(ref mut s) = *STATE.lock().unwrap() {
                 s.ap_started = false;

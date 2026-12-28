@@ -109,9 +109,8 @@ fn basal_rate_at(profile: &[u8], minute: u32) -> u16 {
         }
     }
     if !found && profile.len() >= 4 {
-        let v = u32::from(profile[1])
-            | (u32::from(profile[2]) << 8)
-            | (u32::from(profile[3]) << 16);
+        let v =
+            u32::from(profile[1]) | (u32::from(profile[2]) << 8) | (u32::from(profile[3]) << 16);
         rate = (v >> 12) as u16;
     }
     rate
@@ -215,7 +214,10 @@ impl MedtrumPatch {
             a: 0,
             b: 0,
             pad: 0,
-            t0: self.delivery.patch_time.wrapping_sub(self.delivery.patch_start),
+            t0: self
+                .delivery
+                .patch_time
+                .wrapping_sub(self.delivery.patch_start),
             t1: self.delivery.patch_time,
             v0: code,
             v1: 0,
@@ -487,7 +489,10 @@ impl MedtrumPatch {
 
             cmd::SUSPEND_PUMP => {
                 if self.status.state != PatchState::SUSPENDED {
-                    self.seg_close(self.delivery.patch_time, crate::log::EndReason::SUSPEND_MANUAL);
+                    self.seg_close(
+                        self.delivery.patch_time,
+                        crate::log::EndReason::SUSPEND_MANUAL,
+                    );
                     self.log_alarm(ALARM_CODE_SUSPENDED);
                 }
                 self.status.state = PatchState::SUSPENDED;
@@ -640,7 +645,11 @@ impl MedtrumPatch {
 
         let bolus_was_active = self.delivery.bolus_active;
         if self.delivery.bolus_active {
-            let mut pulses = (self.delivery.patch_time.wrapping_sub(self.delivery.bolus_start)) / 2;
+            let mut pulses = (self
+                .delivery
+                .patch_time
+                .wrapping_sub(self.delivery.bolus_start))
+                / 2;
             if pulses >= u32::from(self.delivery.bolus_total) {
                 pulses = u32::from(self.delivery.bolus_total);
                 self.delivery.bolus_active = false;
@@ -696,7 +705,10 @@ impl MedtrumPatch {
         }
 
         if (self.status.mask & mask::AGE) != 0 {
-            self.status.patch_age = self.delivery.patch_time.wrapping_sub(self.delivery.patch_start);
+            self.status.patch_age = self
+                .delivery
+                .patch_time
+                .wrapping_sub(self.delivery.patch_start);
         }
     }
 

@@ -166,8 +166,8 @@ mod inner {
             let mut name_buf = [0u8; 24];
             let n = p.st.advertised_name(&mut name_buf);
             let name = core::str::from_utf8(&name_buf[..n]).unwrap_or("Tandem Mobi");
-            let state = TdPairingState::from_u8(p.st.pairing_state)
-                .unwrap_or(TdPairingState::PairStep1);
+            let state =
+                TdPairingState::from_u8(p.st.pairing_state).unwrap_or(TdPairingState::PairStep1);
             crate::ble::tandem_advertise(state, name);
         }
     }

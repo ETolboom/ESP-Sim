@@ -49,7 +49,10 @@ impl From<ModelArg> for MedtrumModel {
 }
 
 #[derive(Parser)]
-#[command(name = "espsim-config", about = "Configure ESP-Sim firmware builds (TUI + CLI)")]
+#[command(
+    name = "espsim-config",
+    about = "Configure ESP-Sim firmware builds (TUI + CLI)"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
@@ -168,7 +171,11 @@ fn main() -> Result<()> {
             let chip: Chip = chip.into();
             let mut cfg = SimConfig::for_chip(chip);
             cfg.pumps = config::PumpsConfig::none();
-            for item in pumps.split(',').map(str::trim).filter(|s| !s.is_empty() && *s != "none") {
+            for item in pumps
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && *s != "none")
+            {
                 match item {
                     "dash" => cfg.pumps.dash = true,
                     "o5" | "omnipod5" => {
@@ -182,7 +189,11 @@ fn main() -> Result<()> {
                 }
             }
             cfg.cgms = config::CgmsConfig::none();
-            for item in cgms.split(',').map(str::trim).filter(|s| !s.is_empty() && *s != "none") {
+            for item in cgms
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && *s != "none")
+            {
                 match item {
                     "dexcom" | "g6" | "g7" => cfg.cgms.dexcom = true,
                     "person" | "virtual-person" | "virtual_person" => {
@@ -307,7 +318,8 @@ fn main() -> Result<()> {
         Some(Commands::Flash { path, dry_run }) => {
             let cfg = SimConfig::load(&path)?;
             let plan = codegen::build_plan(&cfg);
-            if dry_run || which("espflash").is_none() || !Path::new("firmware/Cargo.toml").exists() {
+            if dry_run || which("espflash").is_none() || !Path::new("firmware/Cargo.toml").exists()
+            {
                 println!("{}", plan.flash_cmd);
                 return Ok(());
             }
@@ -335,12 +347,21 @@ fn main() -> Result<()> {
             if dry_run {
                 return Ok(());
             }
-            let bin = format!("firmware/target/{}/release/espsim-firmware.bin", plan.target);
+            let bin = format!(
+                "firmware/target/{}/release/espsim-firmware.bin",
+                plan.target
+            );
             if !Path::new(&bin).exists() {
                 bail!("firmware binary not found: {bin} (run build first)");
             }
             let status = Command::new("curl")
-                .args(["-X", "POST", "--data-binary", &format!("@{bin}"), &format!("http://{host}/ota")])
+                .args([
+                    "-X",
+                    "POST",
+                    "--data-binary",
+                    &format!("@{bin}"),
+                    &format!("http://{host}/ota"),
+                ])
                 .status()?;
             if !status.success() {
                 bail!("OTA upload failed");
@@ -418,7 +439,14 @@ mod tests {
         assert_eq!(plan.target, "riscv32imc-esp-espidf");
         assert_eq!(
             plan.features,
-            vec!["esp32c3", "pump-tandem", "cgm-dexcom", "cgm-person", "display", "usb-control"]
+            vec![
+                "esp32c3",
+                "pump-tandem",
+                "cgm-dexcom",
+                "cgm-person",
+                "display",
+                "usb-control"
+            ]
         );
     }
 }

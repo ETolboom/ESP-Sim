@@ -91,7 +91,12 @@ fn test_golden_session_crypto() {
     assert_eq!(m.payload.as_slice(), G_CMD_GETVERSION_PLAIN.as_slice());
 
     let mut m2 = DashMsg::unmarshal(&G_CMD_GETVERSION_ENC).unwrap();
-    assert!(!dash_decrypt_msg(&G_EAP_CK, &G_EAP_NONCE_PREFIX, 2, &mut m2));
+    assert!(!dash_decrypt_msg(
+        &G_EAP_CK,
+        &G_EAP_NONCE_PREFIX,
+        2,
+        &mut m2
+    ));
 
     let c = dash_cmd_parse(&m.payload).unwrap();
     assert_eq!(c.cmd_type, DASH_CMD_GET_VERSION);
@@ -123,7 +128,10 @@ fn test_golden_responses() {
         last_prog_seq: 9,
         ..DashStatus::default()
     };
-    assert_eq!(dash_rsp_general(&s).as_slice(), G_RSP_GENERAL_RUNNING.as_slice());
+    assert_eq!(
+        dash_rsp_general(&s).as_slice(),
+        G_RSP_GENERAL_RUNNING.as_slice()
+    );
 
     let s = DashStatus {
         temp_basal_active: true,
@@ -135,7 +143,10 @@ fn test_golden_responses() {
         last_prog_seq: 15,
         ..DashStatus::default()
     };
-    assert_eq!(dash_rsp_general(&s).as_slice(), G_RSP_GENERAL_LOW.as_slice());
+    assert_eq!(
+        dash_rsp_general(&s).as_slice(),
+        G_RSP_GENERAL_LOW.as_slice()
+    );
 
     let s = DashStatus {
         progress: 8,
@@ -149,7 +160,10 @@ fn test_golden_responses() {
         alerts: 0x10,
         ..DashStatus::default()
     };
-    assert_eq!(dash_rsp_detailed(&s).as_slice(), G_RSP_DETAILED_OK.as_slice());
+    assert_eq!(
+        dash_rsp_detailed(&s).as_slice(),
+        G_RSP_DETAILED_OK.as_slice()
+    );
 
     let s = DashStatus {
         progress: 8,
@@ -161,7 +175,10 @@ fn test_golden_responses() {
         minutes_active: 0x0607,
         ..DashStatus::default()
     };
-    assert_eq!(dash_rsp_detailed(&s).as_slice(), G_RSP_DETAILED_FAULT.as_slice());
+    assert_eq!(
+        dash_rsp_detailed(&s).as_slice(),
+        G_RSP_DETAILED_FAULT.as_slice()
+    );
 
     let trig = [1, 0x203, 0, 0, 0, 0, 0, 0xfffe];
     assert_eq!(dash_rsp_type1(&trig).as_slice(), G_RSP_TYPE1.as_slice());
@@ -328,14 +345,20 @@ fn test_end_to_end() {
     let mut m = DashMsg::new(DASH_MSG_PAIRING, pdm_id, pod_addr);
     put_field(&mut m, "SP1=", &[0, 0, 0x10, 0x24]);
     put_field(&mut m, ",SP2=", &[0, 0, 0, 0x0a]);
-    assert_eq!(dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m), DashLinkStatus::Ok);
+    assert_eq!(
+        dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m),
+        DashLinkStatus::Ok
+    );
 
     let mut v = Vec::with_capacity(48);
     v.extend_from_slice(&G_PAIR_PDM_PUB);
     v.extend_from_slice(&G_PAIR_PDM_NONCE);
     let mut m = DashMsg::new(DASH_MSG_PAIRING, pdm_id, pod_addr);
     put_field(&mut m, "SPS1=", &v);
-    assert_eq!(dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m), DashLinkStatus::Ok);
+    assert_eq!(
+        dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m),
+        DashLinkStatus::Ok
+    );
 
     let (r, om) = dash_link_read_msg(false, &mut phone_end, &mut noop_conn, 3000);
     assert_eq!(r, DashLinkStatus::Ok);
@@ -344,7 +367,10 @@ fn test_end_to_end() {
 
     let mut m = DashMsg::new(DASH_MSG_PAIRING, pdm_id, pod_addr);
     put_field(&mut m, "SPS2=", &G_PAIR_PDM_CONF);
-    assert_eq!(dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m), DashLinkStatus::Ok);
+    assert_eq!(
+        dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m),
+        DashLinkStatus::Ok
+    );
     let (r, om) = dash_link_read_msg(false, &mut phone_end, &mut noop_conn, 3000);
     assert_eq!(r, DashLinkStatus::Ok);
     let n = om.unwrap().marshal(&mut raw).unwrap();
@@ -352,7 +378,10 @@ fn test_end_to_end() {
 
     let mut m = DashMsg::new(DASH_MSG_PAIRING, pdm_id, pod_addr);
     m.payload = b"SP0,GP0".to_vec();
-    assert_eq!(dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m), DashLinkStatus::Ok);
+    assert_eq!(
+        dash_link_write_msg(false, &mut phone_end, &mut noop_conn, &m),
+        DashLinkStatus::Ok
+    );
     let (r, om) = dash_link_read_msg(false, &mut phone_end, &mut noop_conn, 3000);
     assert_eq!(r, DashLinkStatus::Ok);
     let n = om.unwrap().marshal(&mut raw).unwrap();
@@ -362,7 +391,10 @@ fn test_end_to_end() {
     let phone_session = |phone_end: &mut HostEnd| -> ([u8; 16], [u8; 8], u64) {
         let mut m = DashMsg::unmarshal(&G_EAP_REQ_RAW).unwrap();
         m.dst = pod_addr;
-        assert_eq!(dash_link_write_msg(false, phone_end, &mut noop_conn, &m), DashLinkStatus::Ok);
+        assert_eq!(
+            dash_link_write_msg(false, phone_end, &mut noop_conn, &m),
+            DashLinkStatus::Ok
+        );
         let (r, om) = dash_link_read_msg(false, phone_end, &mut noop_conn, 3000);
         assert_eq!(r, DashLinkStatus::Ok);
         let rsp = om.unwrap();
@@ -371,7 +403,10 @@ fn test_end_to_end() {
 
         let mut succ = DashMsg::new(DASH_MSG_SESSION, pdm_id, pod_addr);
         succ.payload = vec![3, 0x2a, 0, 4];
-        assert_eq!(dash_link_write_msg(false, phone_end, &mut noop_conn, &succ), DashLinkStatus::Ok);
+        assert_eq!(
+            dash_link_write_msg(false, phone_end, &mut noop_conn, &succ),
+            DashLinkStatus::Ok
+        );
         (G_EAP_CK, G_EAP_NONCE_PREFIX, 1)
     };
 
@@ -383,12 +418,12 @@ fn test_end_to_end() {
     let mut cmd_seq = 0u8;
 
     let phone_command = |cmd: &[u8],
-                             phone_end: &mut HostEnd,
-                             ck: &[u8; 16],
-                             prefix: &[u8; 8],
-                             nonce_seq: &mut u64,
-                             msg_seq: &mut u8,
-                             cmd_seq: &mut u8|
+                         phone_end: &mut HostEnd,
+                         ck: &[u8; 16],
+                         prefix: &[u8; 8],
+                         nonce_seq: &mut u64,
+                         msg_seq: &mut u8,
+                         cmd_seq: &mut u8|
      -> Vec<u8> {
         let mut inner = Vec::new();
         inner.extend_from_slice(&pod_addr);
@@ -399,7 +434,8 @@ fn test_end_to_end() {
 
         let mut m = DashMsg::new(DASH_MSG_ENCRYPTED, pdm_id, pod_addr);
         m.payload.extend_from_slice(b"S0.0=");
-        m.payload.extend_from_slice(&(inner.len() as u16).to_be_bytes());
+        m.payload
+            .extend_from_slice(&(inner.len() as u16).to_be_bytes());
         m.payload.extend_from_slice(&inner);
         m.payload.extend_from_slice(b",G0.0");
         *msg_seq = msg_seq.wrapping_add(1);
@@ -426,7 +462,10 @@ fn test_end_to_end() {
         let mut dec = vec![0u8; rsp.payload.len()];
         let pl = ccm_decrypt(ck, &nonce, &rsp.header, &rsp.payload, &mut dec).unwrap();
         assert!(pl >= 14 && &dec[..4] == b"0.0=");
-        assert_eq!((u16::from_be_bytes([dec[10], dec[11]]) >> 10) as u8, (*cmd_seq + 1) & 0x0f);
+        assert_eq!(
+            (u16::from_be_bytes([dec[10], dec[11]]) >> 10) as u8,
+            (*cmd_seq + 1) & 0x0f
+        );
         let body = dec[12..pl - 2].to_vec();
 
         let mut ack = DashMsg::new(DASH_MSG_ENCRYPTED, pdm_id, pod_addr);
@@ -447,21 +486,53 @@ fn test_end_to_end() {
     };
 
     // GET_VERSION
-    let body = phone_command(&[0x07, 0x04, 0x00, 0x00, 0x10, 0x24], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x07, 0x04, 0x00, 0x00, 0x10, 0x24],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body, dash_rsp_version(DashPodType::Dash));
-    assert_eq!(lock.with_state(|s| s.st.progress), DASH_PROGRESS_REMINDER_INITIALIZED);
+    assert_eq!(
+        lock.with_state(|s| s.st.progress),
+        DASH_PROGRESS_REMINDER_INITIALIZED
+    );
 
     // SET_UNIQUE_ID
-    let body = phone_command(&[0x03, 0x13, 0x17, 0x01, 0x02, 0x03, 0, 0, 0, 0], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x03, 0x13, 0x17, 0x01, 0x02, 0x03, 0, 0, 0, 0],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body, dash_rsp_set_unique_id(DashPodType::Dash));
     {
         let st = pod_end.state.lock().unwrap();
         assert!(st.adv_has_id && st.adv_id == [0x17, 0x01, 0x02, 0x03]);
     }
-    assert_eq!(lock.with_state(|s| s.st.progress), DASH_PROGRESS_PAIRING_COMPLETED);
+    assert_eq!(
+        lock.with_state(|s| s.st.progress),
+        DASH_PROGRESS_PAIRING_COMPLETED
+    );
 
     // PROGRAM_INSULIN table 2: 52-pulse prime
-    let body = phone_command(&[0x1a, 0x0e, 0, 0, 0, 0, 0x02, 0, 0, 0x01, 0, 0, 0, 0x34, 0x00], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[
+            0x1a, 0x0e, 0, 0, 0, 0, 0x02, 0, 0, 0x01, 0, 0, 0, 0x34, 0x00,
+        ],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body.len(), 10);
     assert_eq!(body[0], 0x1d);
     assert_eq!((body[1] & 0x0f) as i8, DASH_PROGRESS_PRIMING);
@@ -474,24 +545,55 @@ fn test_end_to_end() {
     assert!((51..=53).contains(&remaining));
 
     // GET_STATUS 0x46
-    let body = phone_command(&[0x0e, 0x01, 0x46], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x0e, 0x01, 0x46],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body, dash_rsp_type46());
 
     // Advance past prime, set fault via panel
     pod_end.advance_clock(60_000);
-    assert!(dash_pod_panel_command(&lock, &mut pod_end, "{\"command\":\"setFault\",\"value\":20}").is_ok());
+    assert!(dash_pod_panel_command(
+        &lock,
+        &mut pod_end,
+        "{\"command\":\"setFault\",\"value\":20}"
+    )
+    .is_ok());
     assert_eq!(pod_end.state.lock().unwrap().adv_fault, 20);
-    let body = phone_command(&[0x0e, 0x01, 0x00], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x0e, 0x01, 0x00],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body.len(), 24);
     assert!(body[0] == 0x02 && body[2] == 0x02 && body[10] == 20);
     assert_eq!((body[19] & 0x0f) as i8, DASH_PROGRESS_PRIMING_COMPLETED);
-    assert!(dash_pod_panel_command(&lock, &mut pod_end, "{\"command\":\"setFault\",\"value\":0}").is_ok());
+    assert!(dash_pod_panel_command(
+        &lock,
+        &mut pod_end,
+        "{\"command\":\"setFault\",\"value\":0}"
+    )
+    .is_ok());
 
     let json = dash_pod_status_json(&lock, &pod_end);
     assert!(json.contains("\"id\":\"17010203\"") && json.contains("\"paired\":true"));
     assert!(json.contains("\"progressName\":\"Priming completed\""));
     assert!(dash_pod_panel_command(&lock, &mut pod_end, "{\"command\":\"bogus\"}").is_err());
-    assert!(dash_pod_panel_command(&lock, &mut pod_end, "{\"command\":\"changeReservoir\",\"value\":500}").is_err());
+    assert!(dash_pod_panel_command(
+        &lock,
+        &mut pod_end,
+        "{\"command\":\"changeReservoir\",\"value\":500}"
+    )
+    .is_err());
 
     // Reconnect starts a new session
     connect(&pod_end);
@@ -501,12 +603,28 @@ fn test_end_to_end() {
     prefix = prefix2;
     nonce_seq = nonce_seq2;
     thread::sleep(Duration::from_millis(50));
-    let body = phone_command(&[0x0e, 0x01, 0x00], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x0e, 0x01, 0x00],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body.len(), 10);
     assert_eq!(body[0], 0x1d);
 
     // Unknown command gets NACK
-    let body = phone_command(&[0x42, 0x01, 0x00], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x42, 0x01, 0x00],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body, dash_rsp_nack());
 
     // Bad tag ends connection, not pod
@@ -516,7 +634,10 @@ fn test_end_to_end() {
     bad.seq = msg_seq;
     bad.payload = vec![0x55; 20];
     let n = bad.marshal(&mut raw).unwrap();
-    assert_eq!(dash_link_write_raw(false, &mut phone_end, &mut noop_conn, &raw[..n + 8]), DashLinkStatus::Ok);
+    assert_eq!(
+        dash_link_write_raw(false, &mut phone_end, &mut noop_conn, &raw[..n + 8]),
+        DashLinkStatus::Ok
+    );
     thread::sleep(Duration::from_millis(100));
     assert_eq!(pod_end.state.lock().unwrap().disconnects, before + 1);
 
@@ -528,7 +649,15 @@ fn test_end_to_end() {
     prefix = prefix3;
     nonce_seq = nonce_seq3;
     thread::sleep(Duration::from_millis(50));
-    let body = phone_command(&[0x1c, 0x04, 0, 0, 0, 0], &mut phone_end, &ck, &prefix, &mut nonce_seq, &mut msg_seq, &mut cmd_seq);
+    let body = phone_command(
+        &[0x1c, 0x04, 0, 0, 0, 0],
+        &mut phone_end,
+        &ck,
+        &prefix,
+        &mut nonce_seq,
+        &mut msg_seq,
+        &mut cmd_seq,
+    );
     assert_eq!(body.len(), 10);
     assert_eq!(body[0], 0x1d);
     assert!(pod_end.wait_for(|s| !s.saved.paired && s.saves > 0));

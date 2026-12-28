@@ -83,12 +83,8 @@ impl TandemPump {
                 self.reply_status(io, rq, TdMsg::SetMaxBolusLimitResponse, 0);
             }
             TdMsg::SetMaxBasalLimitRequest => {
-                self.st.max_basal = u32::from_le_bytes([
-                    rq.cargo[0],
-                    rq.cargo[1],
-                    rq.cargo[2],
-                    rq.cargo[3],
-                ]);
+                self.st.max_basal =
+                    u32::from_le_bytes([rq.cargo[0], rq.cargo[1], rq.cargo[2], rq.cargo[3]]);
                 self.changed();
                 self.reply_status(io, rq, TdMsg::SetMaxBasalLimitResponse, 0);
             }
@@ -237,10 +233,7 @@ impl TandemPump {
                     }
                     self.changed();
                 }
-                let resp = SetIDPSegmentResponse {
-                    status,
-                    unknown: 0,
-                };
+                let resp = SetIDPSegmentResponse { status, unknown: 0 };
                 let mut cargo = [0u8; SetIDPSegmentResponse::SIZE];
                 let len = resp.encode(&mut cargo);
                 self.reply(io, rq, TdMsg::SetIDPSegmentResponse, &cargo[..len]);

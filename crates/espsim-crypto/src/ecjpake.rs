@@ -115,12 +115,7 @@ fn decode_point(bytes: &[u8]) -> Result<ProjectivePoint, CryptoError> {
     Ok(pt)
 }
 
-fn zkp_hash(
-    g: &[u8; 65],
-    v: &[u8; 65],
-    x: &[u8; 65],
-    id: &[u8],
-) -> Scalar {
+fn zkp_hash(g: &[u8; 65], v: &[u8; 65], x: &[u8; 65], id: &[u8]) -> Scalar {
     let mut h = Sha256::new();
     h.update(65u32.to_be_bytes());
     h.update(g);
@@ -238,7 +233,14 @@ impl EcJpake {
         let x2 = random_nonzero_scalar(rng)?;
         let big_x1 = g * x1;
         let big_x2 = g * x2;
-        write_zkp(&g, &x1, &big_x1, self.role.my_id(), rng, &mut out[..ZKP_FIXED_LEN])?;
+        write_zkp(
+            &g,
+            &x1,
+            &big_x1,
+            self.role.my_id(),
+            rng,
+            &mut out[..ZKP_FIXED_LEN],
+        )?;
         write_zkp(
             &g,
             &x2,

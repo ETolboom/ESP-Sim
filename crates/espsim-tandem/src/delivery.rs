@@ -80,7 +80,9 @@ impl TandemPump {
         if usize::from(self.cycle.n_events) == TD_CYCLE_EVENTS_MAX {
             self.log_fmt(
                 io,
-                format_args!("the basal cycle has {TD_CYCLE_EVENTS_MAX} events waiting: one dropped"),
+                format_args!(
+                    "the basal cycle has {TD_CYCLE_EVENTS_MAX} events waiting: one dropped"
+                ),
             );
             return;
         }
@@ -106,7 +108,8 @@ impl TandemPump {
         } else if closed_loop {
             (SOURCE_CONTROL_IQ, profile)
         } else if self.st.temp_active {
-            let r = libm::round(f64::from(profile) * f64::from(self.st.temp_percent) / 100.0) as u16;
+            let r =
+                libm::round(f64::from(profile) * f64::from(self.st.temp_percent) / 100.0) as u16;
             (SOURCE_TEMP, r)
         } else {
             (SOURCE_PROFILE, profile)
@@ -192,9 +195,7 @@ impl TandemPump {
                 step = Step::Event;
                 at = self.cycle.events[0].at_ms;
             }
-            if self.cycle.next_ms <= until_ms
-                && (step == Step::Done || self.cycle.next_ms < at)
-            {
+            if self.cycle.next_ms <= until_ms && (step == Step::Done || self.cycle.next_ms < at) {
                 step = Step::Boundary;
                 at = self.cycle.next_ms;
             }
@@ -525,11 +526,12 @@ impl TandemPump {
         if !(0..=TICK_GAP_MAX_MS).contains(&elapsed) {
             let left = self.cycle.next_ms - self.cycle.through_ms;
             self.cycle.through_ms = now;
-            self.cycle.next_ms = now + if !(0..=TD_BASAL_CYCLE_MS).contains(&left) {
-                0
-            } else {
-                left
-            };
+            self.cycle.next_ms = now
+                + if !(0..=TD_BASAL_CYCLE_MS).contains(&left) {
+                    0
+                } else {
+                    left
+                };
             self.cycle.n_events = 0;
             elapsed = 0;
         }

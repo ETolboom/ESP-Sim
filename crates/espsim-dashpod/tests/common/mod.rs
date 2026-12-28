@@ -63,7 +63,10 @@ impl HostEnd {
         *a.peer.lock().unwrap() = Some(b.clone());
         *b.peer.lock().unwrap() = Some(a.clone());
         // Share clock offset between linked ends.
-        let _ = (a.clock_offset.load(Ordering::Relaxed), b.clock_offset.load(Ordering::Relaxed));
+        let _ = (
+            a.clock_offset.load(Ordering::Relaxed),
+            b.clock_offset.load(Ordering::Relaxed),
+        );
     }
 
     pub fn share_clock(a: &HostEnd, b: &mut HostEnd) {

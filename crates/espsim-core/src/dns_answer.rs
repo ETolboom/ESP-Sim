@@ -243,7 +243,10 @@ mod tests {
 
         let qlen = make_query(&mut q, 0x0004, 1, "example.com");
         assert_eq!(dns_build_reply(&q[..qlen], &mut r[..qlen + 15]), None);
-        assert_eq!(dns_build_reply(&q[..qlen], &mut r[..qlen + 16]), Some(qlen + 16));
+        assert_eq!(
+            dns_build_reply(&q[..qlen], &mut r[..qlen + 16]),
+            Some(qlen + 16)
+        );
     }
 
     #[test]
@@ -268,7 +271,10 @@ mod tests {
         assert_eq!(rlen, n + 32);
         assert_eq!(&r[6..8], &[0, 2]);
         assert_eq!(&r[n..n + 2], &[0xC0, 12]);
-        assert_eq!(&r[n + 16..n + 18], &[0xC0 | (second >> 8) as u8, second as u8]);
+        assert_eq!(
+            &r[n + 16..n + 18],
+            &[0xC0 | (second >> 8) as u8, second as u8]
+        );
 
         // Input compression pointer in second question.
         q.fill(0);
@@ -292,7 +298,10 @@ mod tests {
         assert_eq!(&r[0..2], &[0xAA, 0xBB]);
         assert_eq!(&r[6..8], &[0, 2]);
         assert_eq!(&r[n..n + 2], &[0xC0, 12]);
-        assert_eq!(&r[n + 16..n + 18], &[0xC0 | (second >> 8) as u8, second as u8]);
+        assert_eq!(
+            &r[n + 16..n + 18],
+            &[0xC0 | (second >> 8) as u8, second as u8]
+        );
         assert_eq!(&r[second..second + 2], &[0xC0, 0x0C]);
     }
 

@@ -229,7 +229,10 @@ pub fn dash_rsp_version(pod_type: DashPodType) -> Vec<u8> {
 
 pub fn dash_rsp_set_unique_id(pod_type: DashPodType) -> Vec<u8> {
     let mut out = Vec::with_capacity(29);
-    unhex_into("011B13881008340A50040A00010300040308146DB10006E45100001091", &mut out);
+    unhex_into(
+        "011B13881008340A50040A00010300040308146DB10006E45100001091",
+        &mut out,
+    );
     if pod_type == DashPodType::O5 {
         out[15] = 0x05;
     }

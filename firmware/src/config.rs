@@ -8,7 +8,8 @@ use espsim_protocol::CapabilitiesReport;
 pub const ESPSIM_TZ: &str = env!("ESPSIM_TZ");
 pub const ESPSIM_AP_SSID_PREFIX: &str = env!("ESPSIM_AP_SSID_PREFIX");
 pub const ESPSIM_AP_PASSWORD: &str = env!("ESPSIM_AP_PASSWORD");
-pub const ESPSIM_WIFI_JOIN_TIMEOUT_S: i64 = match const_parse_i64(env!("ESPSIM_WIFI_JOIN_TIMEOUT")) {
+pub const ESPSIM_WIFI_JOIN_TIMEOUT_S: i64 = match const_parse_i64(env!("ESPSIM_WIFI_JOIN_TIMEOUT"))
+{
     Some(v) => v,
     None => 60,
 };

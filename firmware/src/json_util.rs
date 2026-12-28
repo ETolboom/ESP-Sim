@@ -83,9 +83,7 @@ pub fn get_tz_env() -> String {
         if p.is_null() {
             String::new()
         } else {
-            std::ffi::CStr::from_ptr(p)
-                .to_string_lossy()
-                .into_owned()
+            std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned()
         }
     }
 }

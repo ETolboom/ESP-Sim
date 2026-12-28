@@ -26,7 +26,12 @@ fn tick_to(p: &mut MedtrumPatch, last_ms: i64, end_ms: i64, step_ms: i64) {
 fn set_scheduled_basal(p: &mut MedtrumPatch, rate: u16) {
     let v = (u32::from(rate) << 12).to_le_bytes();
     let mut frags = [Frag::default(); FRAGS_MAX];
-    let n = p.command(cmd::SET_BASAL_PROFILE, 0, &[BASAL_STANDARD, 1, v[0], v[1], v[2]], &mut frags);
+    let n = p.command(
+        cmd::SET_BASAL_PROFILE,
+        0,
+        &[BASAL_STANDARD, 1, v[0], v[1], v[2]],
+        &mut frags,
+    );
     assert_eq!(n, Some(1));
     assert_eq!(p.delivery.scheduled_rate, rate);
     assert_eq!(p.status.basal_delivery, 0);
@@ -36,7 +41,12 @@ fn set_temp_basal(p: &mut MedtrumPatch, rate: u16, minutes: u16) {
     let r = rate.to_le_bytes();
     let m = minutes.to_le_bytes();
     let mut frags = [Frag::default(); FRAGS_MAX];
-    let n = p.command(cmd::SET_TEMP_BASAL, 0, &[BASAL_ABSOLUTE_TEMP, r[0], r[1], m[0], m[1]], &mut frags);
+    let n = p.command(
+        cmd::SET_TEMP_BASAL,
+        0,
+        &[BASAL_ABSOLUTE_TEMP, r[0], r[1], m[0], m[1]],
+        &mut frags,
+    );
     assert_eq!(n, Some(1));
     assert_eq!(p.delivery.temp_rate, rate);
 }
@@ -116,7 +126,14 @@ fn test_basal_draws_and_resume() {
     set_scheduled_basal(&mut p, 20);
     p.tick(1_000_000);
     tick_to(&mut p, 1_000_000, 4_600_000, 60_000);
-    assert_eq!((p.delivery.patch_time, p.status.reservoir, p.status.basal_delivery), (3600, 380, 20));
+    assert_eq!(
+        (
+            p.delivery.patch_time,
+            p.status.reservoir,
+            p.status.basal_delivery
+        ),
+        (3600, 380, 20)
+    );
 
     let mut q = MedtrumPatch::new([1, 2, 3, 4]);
     q.set_state(PatchState::ACTIVE);
@@ -135,13 +152,27 @@ fn test_basal_draws_and_resume() {
     set_temp_basal(&mut p, 40, 30);
     p.tick(1_000_000);
     tick_to(&mut p, 1_000_000, 2_740_000, 60_000);
-    assert_eq!((p.delivery.patch_time, p.status.basal_delivery, p.status.reservoir), (1740, 19, 381));
+    assert_eq!(
+        (
+            p.delivery.patch_time,
+            p.status.basal_delivery,
+            p.status.reservoir
+        ),
+        (1740, 19, 381)
+    );
     p.tick(2_800_000);
     assert_eq!(p.delivery.temp_end, 0);
     assert_eq!(p.status.basal_type, BASAL_STANDARD);
     assert_eq!((p.status.reservoir, p.status.basal_delivery), (380, 0));
     tick_to(&mut p, 2_800_000, 4_600_000, 60_000);
-    assert_eq!((p.delivery.patch_time, p.status.basal_delivery, p.status.reservoir), (3600, 10, 370));
+    assert_eq!(
+        (
+            p.delivery.patch_time,
+            p.status.basal_delivery,
+            p.status.reservoir
+        ),
+        (3600, 10, 370)
+    );
 
     // Suspended draws nothing
     let mut p = MedtrumPatch::new([1, 2, 3, 4]);
@@ -149,7 +180,8 @@ fn test_basal_draws_and_resume() {
     p.set_reservoir(400);
     set_scheduled_basal(&mut p, 20);
     let mut frags = [Frag::default(); FRAGS_MAX];
-    p.command(cmd::SUSPEND_PUMP, 0, &[3, 120], &mut frags).unwrap();
+    p.command(cmd::SUSPEND_PUMP, 0, &[3, 120], &mut frags)
+        .unwrap();
     p.tick(1_000_000);
     tick_to(&mut p, 1_000_000, 4_600_000, 60_000);
     assert_eq!((p.status.reservoir, p.status.basal_delivery), (400, 0));
@@ -208,7 +240,8 @@ fn test_basal_draws_and_resume() {
     tick_to(&mut r, 1_000_000, 1_600_000, 60_000);
     r.set_state(PatchState::HOURLY_MAX_SUSPENDED);
     tick_to(&mut r, 1_600_000, 4_600_000, 60_000);
-    r.command(cmd::CLEAR_ALARM, 0, &[ALERT_HOURLY as u8, 0], &mut frags).unwrap();
+    r.command(cmd::CLEAR_ALARM, 0, &[ALERT_HOURLY as u8, 0], &mut frags)
+        .unwrap();
     assert_eq!(r.status.state, PatchState::ACTIVE);
     r.tick(4_660_000);
     assert_eq!((r.status.reservoir, r.status.basal_delivery), (397, 0));
@@ -238,7 +271,10 @@ fn test_basal_draws_and_resume() {
 
     tick_to(&mut fine, 2_900_000, 4_600_000, 60_000);
     coarse.tick(4_600_000);
-    assert_eq!((fine.status.basal_delivery, fine.status.reservoir), (10, 370));
+    assert_eq!(
+        (fine.status.basal_delivery, fine.status.reservoir),
+        (10, 370)
+    );
     assert_eq!(coarse.status.reservoir, fine.status.reservoir);
     assert_eq!(coarse.status.basal_delivery, fine.status.basal_delivery);
 }

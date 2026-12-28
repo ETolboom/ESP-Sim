@@ -22,35 +22,180 @@ struct AckEntry {
 }
 
 const ACKNOWLEDGED: &[AckEntry] = &[
-    AckEntry { request: TdMsg::RemoteBgEntryRequest, response: TdMsg::RemoteBgEntryResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::RemoteCarbEntryRequest, response: TdMsg::RemoteCarbEntryResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::BolusPermissionReleaseRequest, response: TdMsg::BolusPermissionReleaseResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::PlaySoundRequest, response: TdMsg::PlaySoundResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::DisconnectPumpRequest, response: TdMsg::DisconnectPumpResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::UserInteractionRequest, response: TdMsg::UserInteractionResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::StreamDataPreflightRequest, response: TdMsg::StreamDataPreflightResponse, len: 3, cargo: [0; 5] },
-    AckEntry { request: TdMsg::PrimeTubingSuspendRequest, response: TdMsg::PrimeTubingSuspendResponse, len: 3, cargo: [0; 5] },
-    AckEntry { request: TdMsg::AdditionalBolusRequest, response: TdMsg::AdditionalBolusResponse, len: 5, cargo: [0, 1, 0, 0, 0] },
-    AckEntry { request: TdMsg::ActivateShelfModeRequest, response: TdMsg::ActivateShelfModeResponse, len: 0, cargo: [0; 5] },
-    AckEntry { request: TdMsg::FactoryResetRequest, response: TdMsg::FactoryResetResponse, len: 0, cargo: [0; 5] },
-    AckEntry { request: TdMsg::FactoryResetBRequest, response: TdMsg::FactoryResetBResponse, len: 0, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetPumpAlertSnoozeRequest, response: TdMsg::SetPumpAlertSnoozeResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetAutoOffAlertRequest, response: TdMsg::SetAutoOffAlertResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetBgReminderRequest, response: TdMsg::SetBgReminderResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetSiteChangeReminderRequest, response: TdMsg::SetSiteChangeReminderResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetMissedMealBolusReminderRequest, response: TdMsg::SetMissedMealBolusReminderResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetLowInsulinAlertRequest, response: TdMsg::SetLowInsulinAlertResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetIDPSettingsRequest, response: TdMsg::SetIDPSettingsResponse, len: 2, cargo: [0, 2, 0, 0, 0] },
-    AckEntry { request: TdMsg::SetActiveIDPRequest, response: TdMsg::SetActiveIDPResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::DeleteIDPRequest, response: TdMsg::DeleteIDPResponse, len: 2, cargo: [0; 5] },
-    AckEntry { request: TdMsg::RenameIDPRequest, response: TdMsg::RenameIDPResponse, len: 2, cargo: [0, 1, 0, 0, 0] },
-    AckEntry { request: TdMsg::SetDexcomG7PairingCodeRequest, response: TdMsg::SetDexcomG7PairingCodeResponse, len: 2, cargo: [0; 5] },
-    AckEntry { request: TdMsg::SetG6TransmitterIdRequest, response: TdMsg::SetG6TransmitterIdResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::StartDexcomG6SensorSessionRequest, response: TdMsg::StartDexcomG6SensorSessionResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::StopDexcomCGMSensorSessionRequest, response: TdMsg::StopDexcomCGMSensorSessionResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::CgmHighLowAlertRequest, response: TdMsg::CgmHighLowAlertResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::CgmRiseFallAlertRequest, response: TdMsg::CgmRiseFallAlertResponse, len: 1, cargo: [0; 5] },
-    AckEntry { request: TdMsg::CgmOutOfRangeAlertRequest, response: TdMsg::CgmOutOfRangeAlertResponse, len: 1, cargo: [0; 5] },
+    AckEntry {
+        request: TdMsg::RemoteBgEntryRequest,
+        response: TdMsg::RemoteBgEntryResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::RemoteCarbEntryRequest,
+        response: TdMsg::RemoteCarbEntryResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::BolusPermissionReleaseRequest,
+        response: TdMsg::BolusPermissionReleaseResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::PlaySoundRequest,
+        response: TdMsg::PlaySoundResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::DisconnectPumpRequest,
+        response: TdMsg::DisconnectPumpResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::UserInteractionRequest,
+        response: TdMsg::UserInteractionResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::StreamDataPreflightRequest,
+        response: TdMsg::StreamDataPreflightResponse,
+        len: 3,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::PrimeTubingSuspendRequest,
+        response: TdMsg::PrimeTubingSuspendResponse,
+        len: 3,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::AdditionalBolusRequest,
+        response: TdMsg::AdditionalBolusResponse,
+        len: 5,
+        cargo: [0, 1, 0, 0, 0],
+    },
+    AckEntry {
+        request: TdMsg::ActivateShelfModeRequest,
+        response: TdMsg::ActivateShelfModeResponse,
+        len: 0,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::FactoryResetRequest,
+        response: TdMsg::FactoryResetResponse,
+        len: 0,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::FactoryResetBRequest,
+        response: TdMsg::FactoryResetBResponse,
+        len: 0,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetPumpAlertSnoozeRequest,
+        response: TdMsg::SetPumpAlertSnoozeResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetAutoOffAlertRequest,
+        response: TdMsg::SetAutoOffAlertResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetBgReminderRequest,
+        response: TdMsg::SetBgReminderResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetSiteChangeReminderRequest,
+        response: TdMsg::SetSiteChangeReminderResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetMissedMealBolusReminderRequest,
+        response: TdMsg::SetMissedMealBolusReminderResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetLowInsulinAlertRequest,
+        response: TdMsg::SetLowInsulinAlertResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetIDPSettingsRequest,
+        response: TdMsg::SetIDPSettingsResponse,
+        len: 2,
+        cargo: [0, 2, 0, 0, 0],
+    },
+    AckEntry {
+        request: TdMsg::SetActiveIDPRequest,
+        response: TdMsg::SetActiveIDPResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::DeleteIDPRequest,
+        response: TdMsg::DeleteIDPResponse,
+        len: 2,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::RenameIDPRequest,
+        response: TdMsg::RenameIDPResponse,
+        len: 2,
+        cargo: [0, 1, 0, 0, 0],
+    },
+    AckEntry {
+        request: TdMsg::SetDexcomG7PairingCodeRequest,
+        response: TdMsg::SetDexcomG7PairingCodeResponse,
+        len: 2,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::SetG6TransmitterIdRequest,
+        response: TdMsg::SetG6TransmitterIdResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::StartDexcomG6SensorSessionRequest,
+        response: TdMsg::StartDexcomG6SensorSessionResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::StopDexcomCGMSensorSessionRequest,
+        response: TdMsg::StopDexcomCGMSensorSessionResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::CgmHighLowAlertRequest,
+        response: TdMsg::CgmHighLowAlertResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::CgmRiseFallAlertRequest,
+        response: TdMsg::CgmRiseFallAlertResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
+    AckEntry {
+        request: TdMsg::CgmOutOfRangeAlertRequest,
+        response: TdMsg::CgmOutOfRangeAlertResponse,
+        len: 1,
+        cargo: [0; 5],
+    },
 ];
 
 pub fn is_control_handler(id: TdMsg) -> bool {
@@ -146,7 +291,12 @@ impl TandemPump {
                         status_type_id: 1,
                     }
                 } else {
-                    self.bolus_start(io, u32::from(m.bolus_id), m.total_volume, m.bolus_type_bitmask);
+                    self.bolus_start(
+                        io,
+                        u32::from(m.bolus_id),
+                        m.total_volume,
+                        m.bolus_type_bitmask,
+                    );
                     InitiateBolusResponse {
                         status: 0,
                         bolus_id: m.bolus_id,
@@ -242,8 +392,7 @@ impl TandemPump {
                 {
                     self.reply_status(io, rq, TdMsg::DismissNotificationResponse, 1);
                 } else {
-                    let cat = TdNote::from_u8(m.notification_type_id + 1)
-                        .unwrap_or(TdNote::None);
+                    let cat = TdNote::from_u8(m.notification_type_id + 1).unwrap_or(TdNote::None);
                     self.note_clear(io, cat, m.notification_id as u8);
                     self.reply_status(io, rq, TdMsg::DismissNotificationResponse, 0);
                 }
@@ -270,7 +419,12 @@ impl TandemPump {
             }
             _ => {
                 if let Some(entry) = ACKNOWLEDGED.iter().find(|e| e.request == rq.id) {
-                    self.reply(io, rq, entry.response, &entry.cargo[..usize::from(entry.len)]);
+                    self.reply(
+                        io,
+                        rq,
+                        entry.response,
+                        &entry.cargo[..usize::from(entry.len)],
+                    );
                     return Some(true);
                 }
                 return None;

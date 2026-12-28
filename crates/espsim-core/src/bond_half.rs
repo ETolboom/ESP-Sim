@@ -121,10 +121,26 @@ mod tests {
         let mut irk4 = [0u8; 16];
         irk4[0] = 4;
         let keys = [
-            BondIrk { addr: addr(0, 0x11), irk_present: true, irk: irk1 },
-            BondIrk { addr: addr(BOND_CGM_NS | 1, 0x22), irk_present: true, irk: irk2 },
-            BondIrk { addr: addr(BOND_CGM_NS, 0x33), irk_present: false, irk: [0; 16] },
-            BondIrk { addr: addr(BOND_CGM_NS, 0x44), irk_present: true, irk: irk4 },
+            BondIrk {
+                addr: addr(0, 0x11),
+                irk_present: true,
+                irk: irk1,
+            },
+            BondIrk {
+                addr: addr(BOND_CGM_NS | 1, 0x22),
+                irk_present: true,
+                irk: irk2,
+            },
+            BondIrk {
+                addr: addr(BOND_CGM_NS, 0x33),
+                irk_present: false,
+                irk: [0; 16],
+            },
+            BondIrk {
+                addr: addr(BOND_CGM_NS, 0x44),
+                irk_present: true,
+                irk: irk4,
+            },
         ];
         let mut got = [BondIrk::default(); 4];
         let k = bond_cgm_irks(&keys, &mut got);

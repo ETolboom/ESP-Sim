@@ -244,11 +244,17 @@ fn test_formats() {
     };
     let mut got = [0u8; 16];
     let n = cgm_g6_time_msg(&st, st.activated + 0x720247, &mut got);
-    assert_eq!(&got[..n], hex("2500470272007cff710001000000fa1d").as_slice());
+    assert_eq!(
+        &got[..n],
+        hex("2500470272007cff710001000000fa1d").as_slice()
+    );
 
     st.session_start = 0;
     let n = cgm_g6_time_msg(&st, st.activated + 0x71fd96, &mut got);
-    assert_eq!(&got[..n], hex("250096fd7100ffffffff01000000226d").as_slice());
+    assert_eq!(
+        &got[..n],
+        hex("250096fd7100ffffffff01000000226d").as_slice()
+    );
 
     let r = CgmReading {
         t: (st.activated + 0x57718a) as u32,
@@ -258,7 +264,10 @@ fn test_formats() {
         trend: -1,
     };
     let n = cgm_g6_glucose_msg(&st, &r, 0x31, &mut got);
-    assert_eq!(&got[..n], hex("3100680a00008a715700cc0006ffc42a").as_slice());
+    assert_eq!(
+        &got[..n],
+        hex("3100680a00008a715700cc0006ffc42a").as_slice()
+    );
 
     let s7 = CgmState {
         kind: CgmKind::G7 as u8,
@@ -276,7 +285,10 @@ fn test_formats() {
     let mut got7 = [0u8; 19];
     let n = cgm_g7_glucose_msg(&s7, &r7, now, &mut got7);
     assert_eq!(n, 19);
-    assert_eq!(&got7[..16], hex("4e00c35501002601000106008a000601").as_slice());
+    assert_eq!(
+        &got7[..16],
+        hex("4e00c35501002601000106008a000601").as_slice()
+    );
     assert_eq!(le16(&got7[16..18]), 0xffff);
 
     let now = s7.activated + 0xcd;
@@ -401,9 +413,15 @@ fn test_g7() {
     c.on_subscribe(&mut io, CgmChr::Auth, true);
     c.on_subscribe(&mut io, CgmChr::Control, true);
     c.on_subscribe(&mut io, CgmChr::Backfill, true);
-    let recs = io.sent.iter().filter(|(ch, _)| *ch == CgmChr::Backfill).count();
+    let recs = io
+        .sent
+        .iter()
+        .filter(|(ch, _)| *ch == CgmChr::Backfill)
+        .count();
     assert_eq!(recs, 3);
-    assert!(io.find(CgmChr::Control, 0x59, 0).unwrap() > io.find(CgmChr::Control, 0x4e, 0).unwrap());
+    assert!(
+        io.find(CgmChr::Control, 0x59, 0).unwrap() > io.find(CgmChr::Control, 0x4e, 0).unwrap()
+    );
     c.on_disconnect(&mut io);
 
     io.now = c.st.activated + 10 * 86_400 + 12 * 3600 + 1;
@@ -443,7 +461,10 @@ fn test_g6_passive() {
     assert_eq!(io.now - i64::from(cur), c.st.activated);
     assert!(start <= cur && cur - start >= 2 * 3600);
     let r = c.st.hist[c.st.n_hist as usize - 1];
-    assert_eq!(le32(&io.sent[g].1[6..10]), (i64::from(r.t) - c.st.activated) as u32);
+    assert_eq!(
+        le32(&io.sent[g].1[6..10]),
+        (i64::from(r.t) - c.st.activated) as u32
+    );
     assert_eq!(le16(&io.sent[g].1[10..12]), r.glucose);
     assert_eq!(io.sent[g].1[12], 6);
     assert_eq!(io.sent[g].1[13] as i8, r.trend);
@@ -478,7 +499,10 @@ fn test_g6_passive() {
     let nrec = (data.len() - 4) / 8;
     assert_eq!(nrec, 3);
     assert_eq!(le32(&data[4..8]), le32(&bm[4..8]));
-    assert_eq!(le32(&data[4 + 8 * (nrec - 1)..8 + 8 * (nrec - 1)]), le32(&bm[8..12]));
+    assert_eq!(
+        le32(&data[4 + 8 * (nrec - 1)..8 + 8 * (nrec - 1)]),
+        le32(&bm[8..12])
+    );
     assert_eq!(le16(&data[8..10]), 100);
 
     io.clear_sent();
@@ -615,16 +639,28 @@ fn test_g6_codes() {
     g6_start(&mut c, &mut io, t, None);
     assert_eq!(c.st.start_mode, CgmG6Start::NoCode as u8);
     c.skip_warmup(&mut io);
-    assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_G6_FIRST_CALIBRATION);
+    assert_eq!(
+        cgm_current_state(&c.st, io.now),
+        CGM_STATE_G6_FIRST_CALIBRATION
+    );
     assert_eq!(g6_calibrate(&mut c, &mut io, 20), 0x08);
-    assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_G6_FIRST_CALIBRATION);
+    assert_eq!(
+        cgm_current_state(&c.st, io.now),
+        CGM_STATE_G6_FIRST_CALIBRATION
+    );
     assert_eq!(g6_calibrate(&mut c, &mut io, 130), 0x06);
-    assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_G6_SECOND_CALIBRATION);
+    assert_eq!(
+        cgm_current_state(&c.st, io.now),
+        CGM_STATE_G6_SECOND_CALIBRATION
+    );
     assert_eq!(g6_calibrate(&mut c, &mut io, 128), 0x00);
     assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_OK);
 
     io.now += 24 * 3600;
-    assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_G6_NEEDS_CALIBRATION);
+    assert_eq!(
+        cgm_current_state(&c.st, io.now),
+        CGM_STATE_G6_NEEDS_CALIBRATION
+    );
     assert_eq!(g6_calibrate(&mut c, &mut io, 110), 0x00);
     assert_eq!(cgm_current_state(&c.st, io.now), CGM_STATE_OK);
 }
@@ -759,7 +795,11 @@ fn test_g6_force() {
         c.on_subscribe(&mut io, CgmChr::Backfill, true);
         let g = io.find(CgmChr::Control, 0x4f, 0).unwrap();
         assert_eq!(le16(&io.sent[g].1[10..12]), r.glucose);
-        let frames = io.sent.iter().filter(|(ch, _)| *ch == CgmChr::Backfill).count();
+        let frames = io
+            .sent
+            .iter()
+            .filter(|(ch, _)| *ch == CgmChr::Backfill)
+            .count();
         assert!(frames == 0 || k > 0);
         c.on_disconnect(&mut io);
     }
@@ -788,7 +828,9 @@ fn test_g6_battery_anubis() {
     c.st.activated = io.now - 31 * 86_400;
     let mut m = [0u8; 12];
     let n = cgm_g6_battery_msg(&c.st, io.now, &mut m);
-    let want: [u8; 12] = [0x23, 0x00, 0x3c, 0x01, 0x2f, 0x01, 0xcd, 0x02, 0x1f, 0x24, 0x7b, 0xae];
+    let want: [u8; 12] = [
+        0x23, 0x00, 0x3c, 0x01, 0x2f, 0x01, 0xcd, 0x02, 0x1f, 0x24, 0x7b, 0xae,
+    ];
     assert_eq!(n, 12);
     assert_eq!(m, want);
     assert!(crc_ok(&m));
@@ -937,7 +979,10 @@ fn test_g6_xdrip_with_observer() {
     let a = io.find(CgmChr::Auth, 0x03, 0).unwrap();
     assert_eq!(io.sent[a].1.len(), 17);
     let tslice: [u8; 8] = tok[1..9].try_into().unwrap();
-    assert_eq!(&io.sent[a].1[1..9], cgm_g6_hash("8G1234", &tslice).as_slice());
+    assert_eq!(
+        &io.sent[a].1[1..9],
+        cgm_g6_hash("8G1234", &tslice).as_slice()
+    );
 
     let mut ch = [0u8; 9];
     ch[0] = 0x04;
@@ -1092,7 +1137,11 @@ fn test_status() {
     let js = c.status_json(&io);
     let l1 = c.st.hist[c.st.n_hist as usize - 1];
     let l0 = c.st.hist[c.st.n_hist as usize - 2];
-    let want = format!("\"trend\":{},\"delta\":{}}}", l1.trend, i32::from(l1.glucose) - i32::from(l0.glucose));
+    let want = format!(
+        "\"trend\":{},\"delta\":{}}}",
+        l1.trend,
+        i32::from(l1.glucose) - i32::from(l0.glucose)
+    );
     assert!(js.contains("\"state\":6,") && js.contains(&want));
 
     c.st.hist[c.st.n_hist as usize - 2].seq -= 1;

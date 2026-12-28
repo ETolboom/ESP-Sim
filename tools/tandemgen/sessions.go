@@ -78,7 +78,7 @@ var notificationReads = []string{
 }
 
 // sessions are the scripted exchanges both pumps must answer alike. The
-// generator records faketandem's answers into test/host/golden_tandem.h, for
+// generator records faketandem's answers into crates/espsim-tandem/tests/generated/golden_tandem.rs, for
 // the C pump's own tests to replay, and -check runs them on both, live.
 var sessions = []session{
 	{"hello", func(s *script) {

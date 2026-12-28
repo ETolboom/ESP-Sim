@@ -3,7 +3,13 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
+// Generated, so not formatted; in their own folder so that Cargo does not take
+// them for tests of their own.
+#[rustfmt::skip]
+#[path = "generated/golden_msgs.rs"]
 mod golden_msgs;
+#[rustfmt::skip]
+#[path = "generated/golden_tandem.rs"]
 mod golden_tandem;
 
 use espsim_crypto::{
@@ -253,7 +259,11 @@ impl Harness {
     }
 
     fn confirm_key(&mut self, secret: &[u8; 32]) -> Option<[u8; 32]> {
-        let reply = self.exchange(TdChr::Authorization, TdMsg::Jpake3SessionKeyRequest, &[0, 0]);
+        let reply = self.exchange(
+            TdChr::Authorization,
+            TdMsg::Jpake3SessionKeyRequest,
+            &[0, 0],
+        );
         if reply.len() != 18 {
             return None;
         }
@@ -332,7 +342,11 @@ fn message_table() {
         Some(TdMsg::ApiVersionRequest)
     );
     assert_eq!(
-        td_msg_find(TdChr::CurrentStatus, TdMsg::ApiVersionRequest.info().opcode, true),
+        td_msg_find(
+            TdChr::CurrentStatus,
+            TdMsg::ApiVersionRequest.info().opcode,
+            true
+        ),
         Some(TdMsg::ApiVersionRequest)
     );
     assert_eq!(
@@ -395,7 +409,10 @@ fn frames_against_faketandem() {
         }
         assert_eq!(off, g.frames.len());
         let mut tmp = [0u8; TD_FRAGMENT_MAX];
-        assert_eq!(td_fragment(&body[..n], g.tx_id, g.chunk, g.n_frames, &mut tmp), 0);
+        assert_eq!(
+            td_fragment(&body[..n], g.tx_id, g.chunk, g.n_frames, &mut tmp),
+            0
+        );
 
         let (opcode, tx_id, body_vec, poff, plen) = completed.unwrap();
         assert_eq!(opcode, g.opcode);
@@ -544,11 +561,7 @@ fn sessions_against_faketandem() {
                     taken += 1;
                 }
                 'X' => {
-                    assert_eq!(
-                        h.io.drops, 1,
-                        "session {} step {i}: expected drop",
-                        se.name
-                    );
+                    assert_eq!(h.io.drops, 1, "session {} step {i}: expected drop", se.name);
                     h.io.drops = 0;
                     h.io.flush_drop(&mut h.pump);
                 }
@@ -761,7 +774,10 @@ fn history_ring_default_and_platform() {
             u16::from_le_bytes([got.cargo[2], got.cargo[3]]),
             if seq % 2 == 1 { 11 } else { 12 }
         );
-        assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), seq);
+        assert_eq!(
+            u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()),
+            seq
+        );
     }
     assert!(h.heard_nothing());
 
@@ -815,7 +831,10 @@ fn history_ring_default_and_platform() {
     for seq in (101u32..=103).rev() {
         let got = h.heard().unwrap();
         assert_eq!(got.chr, Some(TdChr::HistoryLog));
-        assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), seq);
+        assert_eq!(
+            u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()),
+            seq
+        );
         assert_eq!(
             u16::from_le_bytes([got.cargo[2], got.cargo[3]]),
             if seq % 2 == 1 { 11 } else { 12 }
@@ -837,7 +856,10 @@ fn history_ring_default_and_platform() {
     let tx = h.phone_request(TdMsg::HistoryLogRequest, &[0x31, 1, 0, 0, 2]);
     assert!(h.heard_message(TdMsg::HistoryLogResponse, tx, &[0, 1]));
     let got = h.heard().unwrap();
-    assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), 305);
+    assert_eq!(
+        u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()),
+        305
+    );
     assert_eq!(u16::from_le_bytes([got.cargo[2], got.cargo[3]]), 11);
     assert!(h.heard_nothing());
     for _ in 0..5 {
@@ -943,17 +965,29 @@ fn cartridge_change_flow() {
     assert_eq!(u16::from_le_bytes([got.cargo[2], got.cargo[3]]), 61);
     assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), 4);
     assert_eq!(u32::from_le_bytes(got.cargo[16..20].try_into().unwrap()), 3);
-    assert_eq!(f32::from_bits(u32::from_le_bytes(got.cargo[12..16].try_into().unwrap())), 0.3f32);
+    assert_eq!(
+        f32::from_bits(u32::from_le_bytes(got.cargo[12..16].try_into().unwrap())),
+        0.3f32
+    );
     let got = h.heard().unwrap();
     assert_eq!(u16::from_le_bytes([got.cargo[2], got.cargo[3]]), 63);
     assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), 3);
     assert_eq!(u32::from_le_bytes(got.cargo[16..20].try_into().unwrap()), 3);
-    assert_eq!(f32::from_bits(u32::from_le_bytes(got.cargo[12..16].try_into().unwrap())), 2.0f32);
+    assert_eq!(
+        f32::from_bits(u32::from_le_bytes(got.cargo[12..16].try_into().unwrap())),
+        2.0f32
+    );
     let got = h.heard().unwrap();
     assert_eq!(u16::from_le_bytes([got.cargo[2], got.cargo[3]]), 33);
     assert_eq!(u32::from_le_bytes(got.cargo[8..12].try_into().unwrap()), 2);
-    assert_eq!(u32::from_le_bytes(got.cargo[12..16].try_into().unwrap()), 250);
-    assert_eq!(f32::from_bits(u32::from_le_bytes(got.cargo[16..20].try_into().unwrap())), 250.0f32);
+    assert_eq!(
+        u32::from_le_bytes(got.cargo[12..16].try_into().unwrap()),
+        250
+    );
+    assert_eq!(
+        f32::from_bits(u32::from_le_bytes(got.cargo[16..20].try_into().unwrap())),
+        250.0f32
+    );
     assert!(h.heard_nothing());
 
     // 60-second fill tubing auto-release (30 U max)

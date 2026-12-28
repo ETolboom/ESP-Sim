@@ -4,9 +4,7 @@
 
 use espsim_crypto::{ccm_decrypt, ccm_encrypt};
 
-use crate::{
-    DashMsg, DASH_MSG_ENCRYPTED, DASH_MSG_ENCRYPTED_SIGNED, DASH_MSG_MAX,
-};
+use crate::{DashMsg, DASH_MSG_ENCRYPTED, DASH_MSG_ENCRYPTED_SIGNED, DASH_MSG_MAX};
 
 #[inline]
 fn bit(i: u8) -> u8 {

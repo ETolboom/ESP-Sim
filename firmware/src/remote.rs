@@ -32,7 +32,12 @@ impl log::Log for TeeLogger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let line = format!("[{}] {}: {}\n", record.level(), record.target(), record.args());
+        let line = format!(
+            "[{}] {}: {}\n",
+            record.level(),
+            record.target(),
+            record.args()
+        );
         append_log(line.as_bytes());
         if crate::usb::is_json_mode() {
             crate::usb::emit_log_event(&line);
@@ -187,7 +192,8 @@ pub fn ota_begin() -> Result<(sys::esp_ota_handle_t, *const sys::esp_partition_t
         );
     }
     let mut handle: sys::esp_ota_handle_t = 0;
-    let err = unsafe { sys::esp_ota_begin(part, sys::OTA_WITH_SEQUENTIAL_WRITES as usize, &mut handle) };
+    let err =
+        unsafe { sys::esp_ota_begin(part, sys::OTA_WITH_SEQUENTIAL_WRITES as usize, &mut handle) };
     if err != sys::ESP_OK {
         return Err(format!("esp_ota_begin failed: {err}"));
     }

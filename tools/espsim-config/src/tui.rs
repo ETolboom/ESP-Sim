@@ -406,7 +406,9 @@ impl App {
                 "{}, {}s",
                 self.cfg.board.ap_ssid_prefix, self.cfg.board.wifi_join_timeout_s
             ),
-            Screen::SystemSettings => format!("{} KB log, {}", self.cfg.board.log_kb, self.cfg.board.tz),
+            Screen::SystemSettings => {
+                format!("{} KB log, {}", self.cfg.board.log_kb, self.cfg.board.tz)
+            }
             Screen::Main => String::new(),
         }
     }
@@ -512,7 +514,8 @@ impl App {
                     if enabled {
                         self.enter_screen(screen);
                     } else {
-                        self.status = format!("Enable {} first (Space) to configure it", field.label());
+                        self.status =
+                            format!("Enable {} first (Space) to configure it", field.label());
                     }
                 } else if allow_inline_edit && field.is_editable() {
                     self.editing = Some(self.edit_seed(field));
@@ -651,7 +654,9 @@ fn draw(frame: &mut Frame, app: &App) {
     let header = Paragraph::new(Line::from(vec![
         Span::styled(
             " ESP-Sim Configurator ",
-            Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
         ),
         Span::raw(format!(
             "— {}{dirty_mark} ({})",
@@ -846,7 +851,10 @@ fn draw(frame: &mut Frame, app: &App) {
     frame.render_widget(notes, right[3]);
 
     let help = if app.editing.is_some() {
-        if matches!(app.current_item(), Some(ItemKind::Field(Field::AirReplayPath))) {
+        if matches!(
+            app.current_item(),
+            Some(ItemKind::Field(Field::AirReplayPath))
+        ) {
             "Enter: commit (empty = synthetic)  Esc: cancel  Backspace: delete"
         } else {
             "Enter: commit  Esc: cancel  Backspace: delete"
@@ -945,14 +953,26 @@ mod tests {
         let app = test_app(SimConfig::preset_all_s3());
         let rows = app.rows_for_screen();
         let expected_pairs = [
-            (Row::Header("Target Board"), Row::Item(ItemKind::Field(Field::Chip))),
-            (Row::Header("Pumps"), Row::Item(ItemKind::Field(Field::Dash))),
-            (Row::Header("CGMs"), Row::Item(ItemKind::Field(Field::Dexcom))),
+            (
+                Row::Header("Target Board"),
+                Row::Item(ItemKind::Field(Field::Chip)),
+            ),
+            (
+                Row::Header("Pumps"),
+                Row::Item(ItemKind::Field(Field::Dash)),
+            ),
+            (
+                Row::Header("CGMs"),
+                Row::Item(ItemKind::Field(Field::Dexcom)),
+            ),
             (
                 Row::Header("Glucose Simulators"),
                 Row::Item(ItemKind::Field(Field::VirtualPerson)),
             ),
-            (Row::Header("Features"), Row::Item(ItemKind::Field(Field::Display))),
+            (
+                Row::Header("Features"),
+                Row::Item(ItemKind::Field(Field::Display)),
+            ),
             (
                 Row::Header("Board Settings"),
                 Row::Item(ItemKind::Submenu(Screen::WifiSettings)),
@@ -1012,11 +1032,12 @@ mod tests {
         app.activate();
         assert!(!app.cfg.cgms.dexcom);
         assert!(app.cfg.cgms.virtual_person);
-        assert!(app.rows_for_screen().contains(&Row::Header("Glucose Simulators")));
-        assert!(
-            app.selectable_items()
-                .contains(&ItemKind::Field(Field::VirtualPerson))
-        );
+        assert!(app
+            .rows_for_screen()
+            .contains(&Row::Header("Glucose Simulators")));
+        assert!(app
+            .selectable_items()
+            .contains(&ItemKind::Field(Field::VirtualPerson)));
     }
 
     #[test]
@@ -1103,19 +1124,20 @@ mod tests {
     fn switching_chip_updates_display_submenu() {
         let mut app = test_app(SimConfig::preset_all_s3());
         assert!(!app.cfg.features.display);
-        assert!(
-            !app.selectable_items()
-                .contains(&ItemKind::Submenu(Screen::ConfigureDisplay))
-        );
+        assert!(!app
+            .selectable_items()
+            .contains(&ItemKind::Submenu(Screen::ConfigureDisplay)));
 
         select_item(&mut app, ItemKind::Field(Field::Chip));
         app.activate();
         assert_eq!(app.cfg.chip, Chip::Esp32C3);
         assert!(app.cfg.features.display);
-        assert!(
-            app.selectable_items()
-                .contains(&ItemKind::Submenu(Screen::ConfigureDisplay))
+        assert!(app
+            .selectable_items()
+            .contains(&ItemKind::Submenu(Screen::ConfigureDisplay)));
+        assert_eq!(
+            app.submenu_summary(Screen::ConfigureDisplay),
+            "SDA 5, SCL 6"
         );
-        assert_eq!(app.submenu_summary(Screen::ConfigureDisplay), "SDA 5, SCL 6");
     }
 }

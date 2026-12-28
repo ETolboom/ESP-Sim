@@ -58,14 +58,36 @@ const G6_CAL_EVERY: i64 = 24 * 3600;
 const ID_CHARS: &[u8] = b"0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 const G6_CODES: [(&str, u16, u16); 30] = [
-    ("5915", 3100, 3600), ("9759", 3100, 3600), ("5917", 3000, 3500), ("9357", 3000, 3500),
-    ("5931", 2900, 3400), ("9137", 2900, 3400), ("5937", 2800, 3300), ("7197", 2800, 3300),
-    ("5951", 3100, 3500), ("9517", 3100, 3500), ("5955", 3000, 3400), ("9179", 3000, 3400),
-    ("7171", 2700, 3300), ("7539", 2700, 3300), ("9117", 2700, 3200), ("7135", 2700, 3200),
-    ("9159", 2600, 3200), ("5397", 2600, 3200), ("9311", 2600, 3100), ("5391", 2600, 3100),
-    ("9371", 2500, 3100), ("5375", 2500, 3100), ("9515", 2500, 3000), ("5795", 2500, 3000),
-    ("9551", 2400, 3000), ("5317", 2400, 3000), ("9577", 2400, 2900), ("5177", 2400, 2900),
-    ("9713", 2300, 2900), ("5171", 2300, 2900),
+    ("5915", 3100, 3600),
+    ("9759", 3100, 3600),
+    ("5917", 3000, 3500),
+    ("9357", 3000, 3500),
+    ("5931", 2900, 3400),
+    ("9137", 2900, 3400),
+    ("5937", 2800, 3300),
+    ("7197", 2800, 3300),
+    ("5951", 3100, 3500),
+    ("9517", 3100, 3500),
+    ("5955", 3000, 3400),
+    ("9179", 3000, 3400),
+    ("7171", 2700, 3300),
+    ("7539", 2700, 3300),
+    ("9117", 2700, 3200),
+    ("7135", 2700, 3200),
+    ("9159", 2600, 3200),
+    ("5397", 2600, 3200),
+    ("9311", 2600, 3100),
+    ("5391", 2600, 3100),
+    ("9371", 2500, 3100),
+    ("5375", 2500, 3100),
+    ("9515", 2500, 3000),
+    ("5795", 2500, 3000),
+    ("9551", 2400, 3000),
+    ("5317", 2400, 3000),
+    ("9577", 2400, 2900),
+    ("5177", 2400, 2900),
+    ("9713", 2300, 2900),
+    ("5171", 2300, 2900),
 ];
 
 #[repr(u8)]
@@ -538,12 +560,7 @@ pub fn cgm_g6_battery_msg(st: &CgmState, now: i64, out: &mut [u8; 12]) -> usize 
     with_crc(out, 10)
 }
 
-pub fn cgm_g6_glucose_msg(
-    st: &CgmState,
-    r: &CgmReading,
-    opcode: u8,
-    out: &mut [u8; 16],
-) -> usize {
+pub fn cgm_g6_glucose_msg(st: &CgmState, r: &CgmReading, opcode: u8, out: &mut [u8; 16]) -> usize {
     out[0] = opcode;
     out[1] = if st.battery != 0 { G6_LOW_STATUS } else { 0 };
     put32(&mut out[2..6], r.seq);
@@ -554,12 +571,7 @@ pub fn cgm_g6_glucose_msg(
     with_crc(out, 14)
 }
 
-pub fn cgm_g7_glucose_msg(
-    st: &CgmState,
-    r: &CgmReading,
-    now: i64,
-    out: &mut [u8; 19],
-) -> usize {
+pub fn cgm_g7_glucose_msg(st: &CgmState, r: &CgmReading, now: i64, out: &mut [u8; 19]) -> usize {
     let age = if now > i64::from(r.t) {
         (now - i64::from(r.t)).min(0xffff) as u16
     } else {
@@ -680,8 +692,8 @@ impl Cgm {
             let mut trend = 0i32;
             for i in (0..self.st.n_hist as usize).rev() {
                 if self.st.hist[i].glucose != 0 && r.seq.wrapping_sub(self.st.hist[i].seq) == 3 {
-                    trend = (i32::from(self.st.glucose) - i32::from(self.st.hist[i].glucose)) * 10
-                        / 15;
+                    trend =
+                        (i32::from(self.st.glucose) - i32::from(self.st.hist[i].glucose)) * 10 / 15;
                     break;
                 }
             }
@@ -1018,14 +1030,7 @@ impl Cgm {
         }
     }
 
-    fn session_reply_info(
-        &self,
-        io: &mut dyn CgmIo,
-        op: u8,
-        info: u8,
-        requested: u32,
-        now: i64,
-    ) {
+    fn session_reply_info(&self, io: &mut dyn CgmIo, op: u8, info: u8, requested: u32, now: i64) {
         let mut m = [0u8; 17];
         m[0] = op;
         m[1] = 0x00;
@@ -1110,7 +1115,9 @@ impl Cgm {
                     self.st.calibration = 0;
                     self.st.calibration_t = 0;
                     if !coded {
-                        io.log("sensor session started without a code: two calibrations after warm-up");
+                        io.log(
+                            "sensor session started without a code: two calibrations after warm-up",
+                        );
                     } else {
                         let code_s = cstr_from_buf(&self.st.code);
                         if cgm_g6_code_values(code_s) == Some((a, b)) {
@@ -1151,7 +1158,8 @@ impl Cgm {
                         0x08
                     } else {
                         self.st.calibration = g;
-                        self.st.calibration_t = (self.st.activated + i64::from(get32(&p[3..7]))) as u32;
+                        self.st.calibration_t =
+                            (self.st.activated + i64::from(get32(&p[3..7]))) as u32;
                         self.st.glucose = g;
                         if self.st.start_mode == CgmG6Start::NoCode as u8
                             && self.st.initial_cals != 0
@@ -1233,8 +1241,8 @@ impl Cgm {
         ));
         if chr == CgmChr::Auth {
             if p[0] == 0x01 && p.len() >= 9 && self.st.kind == CgmKind::G6 as u8 {
-                let is_rx = p.len() >= 10
-                    && (p[9] == SLOT_RX || (p[9] == SLOT_ANUBIS && self.st.anubis));
+                let is_rx =
+                    p.len() >= 10 && (p[9] == SLOT_RX || (p[9] == SLOT_ANUBIS && self.st.anubis));
                 self.slot = if is_rx { SLOT_RX } else { SLOT_APP };
                 self.slot_named = true;
                 self.auth_push_at = 0;
@@ -1309,8 +1317,8 @@ impl Cgm {
             self.g6_control(io, p, now);
         } else if p[0] == 0x52 {
             const V: [u8; 15] = [
-                0x52, 0x00, 0xc0, 0xd7, 0x0d, 0x00, 0x54, 0x06, 0x00, 0x02, 0x04, 0x04, 0xff,
-                0x0c, 0x00,
+                0x52, 0x00, 0xc0, 0xd7, 0x0d, 0x00, 0x54, 0x06, 0x00, 0x02, 0x04, 0x04, 0xff, 0x0c,
+                0x00,
             ];
             self.send(io, CgmChr::Control, &V);
         }

@@ -52,7 +52,10 @@ fn get_field<'a>(m: &'a DashMsg, key: &str) -> Option<&'a [u8]> {
     if m.payload.len() < kb.len() + 2 || !m.payload.starts_with(kb) {
         return None;
     }
-    let l = usize::from(u16::from_be_bytes([m.payload[kb.len()], m.payload[kb.len() + 1]]));
+    let l = usize::from(u16::from_be_bytes([
+        m.payload[kb.len()],
+        m.payload[kb.len() + 1],
+    ]));
     if m.payload.len() < kb.len() + 2 + l {
         return None;
     }
@@ -333,8 +336,7 @@ pub fn dash_o5_aid(cmd: &[u8]) -> Option<Vec<u8>> {
             return None;
         }
         let tail_start = cmd.len() - kl - 2;
-        if cmd[tail_start] != b',' || cmd[tail_start + 1] != b'G' || &cmd[tail_start + 2..] != key
-        {
+        if cmd[tail_start] != b',' || cmd[tail_start + 1] != b'G' || &cmd[tail_start + 2..] != key {
             return None;
         }
         let val = &cmd[eq + 1..tail_start];

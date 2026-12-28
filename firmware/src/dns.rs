@@ -49,8 +49,7 @@ pub fn start() {
                     }
                     Err(e) => {
                         let k = e.kind();
-                        if k != std::io::ErrorKind::WouldBlock
-                            && k != std::io::ErrorKind::TimedOut
+                        if k != std::io::ErrorKind::WouldBlock && k != std::io::ErrorKind::TimedOut
                         {
                             thread::sleep(Duration::from_millis(100));
                         }

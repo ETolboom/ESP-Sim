@@ -12,7 +12,9 @@ use alloc::format;
 use alloc::string::String;
 use core::fmt::Write as _;
 
-use espsim_crypto::{chacha20_rounds, chachapoly_open, chachapoly_seal, sha256, x25519, x25519_base};
+use espsim_crypto::{
+    chacha20_rounds, chachapoly_open, chachapoly_seal, sha256, x25519, x25519_base,
+};
 
 const TBR_LONG_MAX: i32 = 500;
 const TBR_LONG_MINUTES: i32 = 1440;
@@ -281,7 +283,13 @@ static SVC_UUIDS: [&str; 5] = [
     "fb349b5f-8000-0080-0010-0000feda0002",
 ];
 
-const fn chr_info(svc: YpsoSvc, uuid: &'static str, read: bool, write: bool, clear: bool) -> YpsoChrInfo {
+const fn chr_info(
+    svc: YpsoSvc,
+    uuid: &'static str,
+    read: bool,
+    write: bool,
+    clear: bool,
+) -> YpsoChrInfo {
     YpsoChrInfo {
         svc,
         uuid,
@@ -292,51 +300,321 @@ const fn chr_info(svc: YpsoSvc, uuid: &'static str, read: bool, write: bool, cle
 }
 
 static CHR_TABLE: [YpsoChrInfo; 45] = [
-    chr_info(YpsoSvc::Base, "669a0c20-0008-969e-e211-fcbee23b7bc5", true, false, true),
-    chr_info(YpsoSvc::Base, "669a0c20-0008-969e-e211-fcbeb0147bc5", true, false, true),
-    chr_info(YpsoSvc::Base, "669a0c20-0008-969e-e211-fcbeb1147bc5", true, false, true),
-    chr_info(YpsoSvc::Base, "669a0c20-0008-969e-e211-fcbeb2147bc5", false, true, true),
-    chr_info(YpsoSvc::Base, "669a0c20-0008-969e-e211-fcbed63b7bc5", true, false, true),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbee33b7bc5", true, false, true),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbeb3147bc5", false, true, false),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbeb4147bc5", true, true, false),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fc16889221e6", false, true, false),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbebd3b7bc5", true, true, false),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbedc3b7bc5", true, true, false),
-    chr_info(YpsoSvc::Settings, "669a0c20-0008-969e-e211-fcbedd3b7bc5", true, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbee43b7bc5", true, false, true),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbec83b7bc5", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbec93b7bc5", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbeca3b7bc5", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbecb3b7bc5", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbecc3b7bc5", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbecd3b7bc5", true, false, false),
-    chr_info(YpsoSvc::History, "86a5a431-d442-2c8d-304b-19ee355571fc", true, false, false),
-    chr_info(YpsoSvc::History, "381ddce9-e934-b4ae-e345-eb87283db426", false, true, false),
-    chr_info(YpsoSvc::History, "ae3022af-2ec8-bf88-e64c-da68c9a3891a", true, false, false),
-    chr_info(YpsoSvc::History, "449753d3-3cc5-7594-ae4f-8d4efa2af4fd", true, false, false),
-    chr_info(YpsoSvc::History, "db75669b-e6cc-f6a4-1f4b-0becaeb81f34", false, true, false),
-    chr_info(YpsoSvc::History, "813a4e12-e1e2-47a0-2544-22664b3c9e62", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc1688a021e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc1688a121e6", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc1688a221e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889a21e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889b21e6", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889c21e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889d21e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889e21e6", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fc16889f21e6", true, false, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbece3b7bc5", false, true, false),
-    chr_info(YpsoSvc::History, "669a0c20-0008-969e-e211-fcbecf3b7bc5", true, false, false),
-    chr_info(YpsoSvc::Control, "669a0c20-0008-969e-e211-fcbee08b7bc5", true, false, true),
-    chr_info(YpsoSvc::Control, "669a0c20-0008-969e-e211-fcbee18b7bc5", false, true, false),
-    chr_info(YpsoSvc::Control, "669a0c20-0008-969e-e211-fcbee28b7bc5", true, false, false),
-    chr_info(YpsoSvc::Control, "669a0c20-0008-969e-e211-fcbee38b7bc5", false, true, false),
-    chr_info(YpsoSvc::Control, "669a0c20-0008-969e-e211-fcbee48b7bc5", true, false, false),
-    chr_info(YpsoSvc::Crypto, "669a0c20-0008-969e-e211-fcff0000000c", true, false, true),
-    chr_info(YpsoSvc::Crypto, "669a0c20-0008-969e-e211-fcff0000000a", true, false, true),
-    chr_info(YpsoSvc::Crypto, "669a0c20-0008-969e-e211-fcff0000000b", false, true, true),
-    chr_info(YpsoSvc::Crypto, "669a0c20-0008-969e-e211-fcff000000ff", true, false, true),
+    chr_info(
+        YpsoSvc::Base,
+        "669a0c20-0008-969e-e211-fcbee23b7bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Base,
+        "669a0c20-0008-969e-e211-fcbeb0147bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Base,
+        "669a0c20-0008-969e-e211-fcbeb1147bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Base,
+        "669a0c20-0008-969e-e211-fcbeb2147bc5",
+        false,
+        true,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Base,
+        "669a0c20-0008-969e-e211-fcbed63b7bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbee33b7bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbeb3147bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbeb4147bc5",
+        true,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fc16889221e6",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbebd3b7bc5",
+        true,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbedc3b7bc5",
+        true,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Settings,
+        "669a0c20-0008-969e-e211-fcbedd3b7bc5",
+        true,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbee43b7bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbec83b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbec93b7bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbeca3b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbecb3b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbecc3b7bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbecd3b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "86a5a431-d442-2c8d-304b-19ee355571fc",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "381ddce9-e934-b4ae-e345-eb87283db426",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "ae3022af-2ec8-bf88-e64c-da68c9a3891a",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "449753d3-3cc5-7594-ae4f-8d4efa2af4fd",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "db75669b-e6cc-f6a4-1f4b-0becaeb81f34",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "813a4e12-e1e2-47a0-2544-22664b3c9e62",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc1688a021e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc1688a121e6",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc1688a221e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889a21e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889b21e6",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889c21e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889d21e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889e21e6",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fc16889f21e6",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbece3b7bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::History,
+        "669a0c20-0008-969e-e211-fcbecf3b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Control,
+        "669a0c20-0008-969e-e211-fcbee08b7bc5",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Control,
+        "669a0c20-0008-969e-e211-fcbee18b7bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Control,
+        "669a0c20-0008-969e-e211-fcbee28b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Control,
+        "669a0c20-0008-969e-e211-fcbee38b7bc5",
+        false,
+        true,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Control,
+        "669a0c20-0008-969e-e211-fcbee48b7bc5",
+        true,
+        false,
+        false,
+    ),
+    chr_info(
+        YpsoSvc::Crypto,
+        "669a0c20-0008-969e-e211-fcff0000000c",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Crypto,
+        "669a0c20-0008-969e-e211-fcff0000000a",
+        true,
+        false,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Crypto,
+        "669a0c20-0008-969e-e211-fcff0000000b",
+        false,
+        true,
+        true,
+    ),
+    chr_info(
+        YpsoSvc::Crypto,
+        "669a0c20-0008-969e-e211-fcff000000ff",
+        true,
+        false,
+        true,
+    ),
 ];
 
 pub fn ypso_chr(c: YpsoChr) -> &'static YpsoChrInfo {
@@ -467,11 +745,7 @@ pub fn ypso_seal(
     n + 12 + 16 + 24
 }
 
-pub fn ypso_open(
-    key: &[u8; 32],
-    input: &[u8],
-    out: &mut [u8],
-) -> Option<(usize, u32, u64)> {
+pub fn ypso_open(key: &[u8; 32], input: &[u8], out: &mut [u8]) -> Option<(usize, u32, u64)> {
     if input.len() < 52 || input.len() - 52 > YPSO_MSG_MAX {
         return None;
     }
@@ -792,7 +1066,11 @@ impl YpsoPump {
 
     fn pump_t2000(&self, io: &dyn YpsoIo) -> u32 {
         let t = self.pump_now(io) - EPOCH_2000;
-        if t > 0 { t as u32 } else { 0 }
+        if t > 0 {
+            t as u32
+        } else {
+            0
+        }
     }
 
     fn pump_hour(&self, io: &dyn YpsoIo) -> usize {
@@ -886,7 +1164,11 @@ impl YpsoPump {
         self.finish_event(
             io,
             seq,
-            if aborted { ev::BOLUS_IMMEDIATE_ABORT } else { ev::BOLUS_IMMEDIATE },
+            if aborted {
+                ev::BOLUS_IMMEDIATE_ABORT
+            } else {
+                ev::BOLUS_IMMEDIATE
+            },
             del as u16,
             0,
             0,
@@ -908,12 +1190,20 @@ impl YpsoPump {
         let minutes = ((io.now() - self.st.slow.start) / 60) as i32;
         let seq = self.st.slow.seq;
         let now_del = self.st.slow.now_delivered;
-        let dur = if aborted { minutes } else { self.st.slow.minutes };
+        let dur = if aborted {
+            minutes
+        } else {
+            self.st.slow.minutes
+        };
         if combo {
             self.finish_event(
                 io,
                 seq,
-                if aborted { ev::BOLUS_COMBINED_ABORT } else { ev::BOLUS_COMBINED },
+                if aborted {
+                    ev::BOLUS_COMBINED_ABORT
+                } else {
+                    ev::BOLUS_COMBINED
+                },
                 total as u16,
                 now_del as u16,
                 dur as u16,
@@ -922,7 +1212,11 @@ impl YpsoPump {
             self.finish_event(
                 io,
                 seq,
-                if aborted { ev::BOLUS_DELAYED_ABORT } else { ev::BOLUS_DELAYED },
+                if aborted {
+                    ev::BOLUS_DELAYED_ABORT
+                } else {
+                    ev::BOLUS_DELAYED
+                },
                 total as u16,
                 dur as u16,
                 0,
@@ -1013,7 +1307,8 @@ impl YpsoPump {
             }
         }
 
-        if self.st.tbr_percent != 100 && now - self.st.tbr_start >= i64::from(self.st.tbr_minutes) * 60
+        if self.st.tbr_percent != 100
+            && now - self.st.tbr_start >= i64::from(self.st.tbr_minutes) * 60
         {
             self.end_tbr(io, false);
         }
@@ -1198,7 +1493,14 @@ impl YpsoPump {
         44
     }
 
-    fn start_bolus(&mut self, total: i32, minutes: i32, now_part: i32, btype: u8, io: &mut dyn YpsoIo) -> u8 {
+    fn start_bolus(
+        &mut self,
+        total: i32,
+        minutes: i32,
+        now_part: i32,
+        btype: u8,
+        io: &mut dyn YpsoIo,
+    ) -> u8 {
         if btype == 0x01 {
             if total == 0 {
                 if self.st.imm.status == 1 {
@@ -1213,7 +1515,8 @@ impl YpsoPump {
                 return status::VALUE_INVALID;
             }
             self.st.imm.status = 1;
-            self.st.imm.seq = self.record_event(io, ev::BOLUS_IMMEDIATE_RUNNING, total as u16, 0, 0);
+            self.st.imm.seq =
+                self.record_event(io, ev::BOLUS_IMMEDIATE_RUNNING, total as u16, 0, 0);
             self.st.imm.total = total;
             self.st.imm.delivered = 0;
             io.log(&format!("bolus {}.{:02} U", total / 100, total % 100));
@@ -1333,7 +1636,13 @@ impl YpsoPump {
                 return status::VALUE_INVALID;
             }
             day = days_from_civil(ny, nm, nd);
-            self.record_event(io, ev::DATE_CHANGED, nd as u16, nm as u16, (ny - 2000) as u16);
+            self.record_event(
+                io,
+                ev::DATE_CHANGED,
+                nd as u16,
+                nm as u16,
+                (ny - 2000) as u16,
+            );
         } else {
             if p.len() != 3 || p[0] > 23 || p[1] > 59 || p[2] > 59 {
                 return status::VALUE_INVALID;
@@ -1571,7 +1880,10 @@ impl YpsoPump {
                 if self.counter_id < 0 {
                     return Err(status::INVALID_ID);
                 }
-                put_safevar(out, self.counter_id * 37 + (self.st.event_seq % 1000) as i32);
+                put_safevar(
+                    out,
+                    self.counter_id * 37 + (self.st.event_seq % 1000) as i32,
+                );
                 Ok(8)
             }
             YpsoChr::SystemDate => {
@@ -1601,7 +1913,12 @@ impl YpsoPump {
     }
 
     /// Read a characteristic. Returns `Ok(bytes_written)` or `Err(att_status)`.
-    pub fn on_read(&mut self, c: YpsoChr, io: &mut dyn YpsoIo, out: &mut [u8]) -> Result<usize, u8> {
+    pub fn on_read(
+        &mut self,
+        c: YpsoChr,
+        io: &mut dyn YpsoIo,
+        out: &mut [u8],
+    ) -> Result<usize, u8> {
         let f = self.st.fw.info();
         if !ypso_has_chr(self.st.fw, c) || !ypso_chr(c).read {
             return Err(status::VALUE_INVALID);
@@ -1858,7 +2175,12 @@ impl YpsoPump {
     }
 
     pub fn fill_cannula(&mut self, hundredths: i32, io: &mut dyn YpsoIo) -> Option<&'static str> {
-        self.prime(ev::CANNULA_PRIMING_FINISHED, hundredths, "cannula filled", io)
+        self.prime(
+            ev::CANNULA_PRIMING_FINISHED,
+            hundredths,
+            "cannula filled",
+            io,
+        )
     }
 
     pub fn set_battery(&mut self, level: u8, io: &mut dyn YpsoIo) {
@@ -1894,7 +2216,10 @@ impl YpsoPump {
         self.st.reboot = self.st.reboot.wrapping_add(1);
         self.authorized = false;
         self.save(io);
-        io.log(&format!("pump restarted: reboot counter {}", self.st.reboot));
+        io.log(&format!(
+            "pump restarted: reboot counter {}",
+            self.st.reboot
+        ));
     }
 
     pub fn status_json(&self, io: &dyn YpsoIo) -> String {

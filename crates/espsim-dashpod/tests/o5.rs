@@ -107,14 +107,23 @@ fn test_p256_and_certificate() {
 
 #[test]
 fn test_aid() {
-    assert_eq!(dash_o5_aid(b"SE255.2=1789000000").as_deref(), Some(&b"ES255.2=0"[..]));
+    assert_eq!(
+        dash_o5_aid(b"SE255.2=1789000000").as_deref(),
+        Some(&b"ES255.2=0"[..])
+    );
     assert_eq!(dash_o5_aid(b"S3.9=8,G3.9").as_deref(), Some(&b"3.9=8"[..]));
-    assert_eq!(dash_o5_aid(b"S3.7=3670015,G3.7").as_deref(), Some(&b"3.7=3670015"[..]));
+    assert_eq!(
+        dash_o5_aid(b"S3.7=3670015,G3.7").as_deref(),
+        Some(&b"3.7=3670015"[..])
+    );
     assert_eq!(
         dash_o5_aid(b"S3.2=\x00\x03\x00\x0e\x00,G3.2").as_deref(),
         Some(&b"3.2=\x00\x03\x00\x0e\x00"[..])
     );
-    assert_eq!(dash_o5_aid(b"S3.2=a,b,G3.2").as_deref(), Some(&b"3.2=a,b"[..]));
+    assert_eq!(
+        dash_o5_aid(b"S3.2=a,b,G3.2").as_deref(),
+        Some(&b"3.2=a,b"[..])
+    );
     assert_eq!(dash_o5_aid(b"G3.11").as_deref(), Some(&b"3.11=0"[..]));
     assert_eq!(dash_o5_aid(b"G3.12").as_deref(), Some(&b"3.12=0"[..]));
     assert!(dash_o5_aid(b"S3.9=8,G3.8").is_none());
@@ -244,7 +253,10 @@ fn test_golden_crypto() {
 fn field<'a>(m: &'a DashMsg, key: &str) -> &'a [u8] {
     let kb = key.as_bytes();
     assert!(m.payload.starts_with(kb));
-    let l = usize::from(u16::from_be_bytes([m.payload[kb.len()], m.payload[kb.len() + 1]]));
+    let l = usize::from(u16::from_be_bytes([
+        m.payload[kb.len()],
+        m.payload[kb.len() + 1],
+    ]));
     &m.payload[kb.len() + 2..kb.len() + 2 + l]
 }
 
@@ -276,7 +288,10 @@ fn test_o5_end_to_end() {
     pod_end.push(DashEvType::Cmd, &[0x06, 0x01, 0x04, 0x17, 0x00, 0x2c, 0x00]);
 
     let send_raw = |pe: &mut HostEnd, raw: &[u8]| {
-        assert_eq!(dash_link_write_raw(true, pe, &mut noop_conn, raw), DashLinkStatus::Ok);
+        assert_eq!(
+            dash_link_write_raw(true, pe, &mut noop_conn, raw),
+            DashLinkStatus::Ok
+        );
     };
     let recv_msg = |pe: &mut HostEnd| -> DashMsg {
         let (r, om) = dash_link_read_msg(true, pe, &mut noop_conn, 3000);
@@ -360,9 +375,18 @@ fn test_o5_end_to_end() {
     let mut nonce_seq = 1u64;
     let mut cmd_seq = 0u8;
 
-    let exchange = |pl: &[u8], signed: bool, phone_end: &mut HostEnd, msg_seq: &mut u8, nonce_seq: &mut u64| -> Vec<u8> {
+    let exchange = |pl: &[u8],
+                    signed: bool,
+                    phone_end: &mut HostEnd,
+                    msg_seq: &mut u8,
+                    nonce_seq: &mut u64|
+     -> Vec<u8> {
         let mut m = DashMsg::new(
-            if signed { DASH_MSG_ENCRYPTED_SIGNED } else { DASH_MSG_ENCRYPTED },
+            if signed {
+                DASH_MSG_ENCRYPTED_SIGNED
+            } else {
+                DASH_MSG_ENCRYPTED
+            },
             pdm_id,
             pod_id,
         );
@@ -384,10 +408,15 @@ fn test_o5_end_to_end() {
             buf[rn..rn + 64].fill(0xee);
             rn += 64;
         }
-        assert_eq!(dash_link_write_raw(true, phone_end, &mut noop_conn, &buf[..rn]), DashLinkStatus::Ok);
+        assert_eq!(
+            dash_link_write_raw(true, phone_end, &mut noop_conn, &buf[..rn]),
+            DashLinkStatus::Ok
+        );
 
         let rsp = recv_msg(phone_end);
-        assert!(rsp.msg_type == DASH_MSG_ENCRYPTED && rsp.ack && rsp.ack_num == msg_seq.wrapping_add(1));
+        assert!(
+            rsp.msg_type == DASH_MSG_ENCRYPTED && rsp.ack && rsp.ack_num == msg_seq.wrapping_add(1)
+        );
         let nonce = dash_nonce(&prefix, *nonce_seq, false);
         *nonce_seq += 1;
         let mut ans = vec![0u8; rsp.payload.len()];
@@ -403,12 +432,21 @@ fn test_o5_end_to_end() {
         *nonce_seq += 1;
         let (hdr, rest) = buf.split_at_mut(16);
         ccm_encrypt(&ck, &nonce, hdr, &[], &mut rest[..rn - 16 + 8]);
-        assert_eq!(dash_link_write_raw(true, phone_end, &mut noop_conn, &buf[..rn + 8]), DashLinkStatus::Ok);
+        assert_eq!(
+            dash_link_write_raw(true, phone_end, &mut noop_conn, &buf[..rn + 8]),
+            DashLinkStatus::Ok
+        );
         thread::sleep(Duration::from_millis(20));
         ans
     };
 
-    let command = |cmd: &[u8], signed: bool, phone_end: &mut HostEnd, msg_seq: &mut u8, nonce_seq: &mut u64, cmd_seq: &mut u8| -> Vec<u8> {
+    let command = |cmd: &[u8],
+                   signed: bool,
+                   phone_end: &mut HostEnd,
+                   msg_seq: &mut u8,
+                   nonce_seq: &mut u64,
+                   cmd_seq: &mut u8|
+     -> Vec<u8> {
         let il = 4 + 2 + cmd.len() + 2;
         let mut pl = Vec::with_capacity(12 + il);
         pl.extend_from_slice(b"S0.0=");
@@ -434,31 +472,83 @@ fn test_o5_end_to_end() {
     };
 
     // GET_VERSION
-    let body = command(&[0x07, 0x04, 0x00, 0x00, 0x10, 0x25], false, &mut phone_end, &mut msg_seq, &mut nonce_seq, &mut cmd_seq);
+    let body = command(
+        &[0x07, 0x04, 0x00, 0x00, 0x10, 0x25],
+        false,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+        &mut cmd_seq,
+    );
     assert!(body.len() == 0x17 && body[0] == 0x01 && body[8] == 0x05);
 
     // AID setup commands
-    let ans = exchange(&O5_AID_UTC, false, &mut phone_end, &mut msg_seq, &mut nonce_seq);
-    assert!(ans.len() == O5_AID_UTC_PREFIX.len() + 1 && ans.starts_with(O5_AID_UTC_PREFIX.as_bytes()));
-    let ans = exchange(&O5_AID_TARGET, false, &mut phone_end, &mut msg_seq, &mut nonce_seq);
-    assert!(ans.len() == O5_AID_TARGET_PREFIX.len() + 194 && ans.starts_with(&O5_AID_TARGET_PREFIX.as_bytes()[..4]));
-    let ans = exchange(&O5_AID_STATUS, false, &mut phone_end, &mut msg_seq, &mut nonce_seq);
+    let ans = exchange(
+        &O5_AID_UTC,
+        false,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+    );
+    assert!(
+        ans.len() == O5_AID_UTC_PREFIX.len() + 1 && ans.starts_with(O5_AID_UTC_PREFIX.as_bytes())
+    );
+    let ans = exchange(
+        &O5_AID_TARGET,
+        false,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+    );
+    assert!(
+        ans.len() == O5_AID_TARGET_PREFIX.len() + 194
+            && ans.starts_with(&O5_AID_TARGET_PREFIX.as_bytes()[..4])
+    );
+    let ans = exchange(
+        &O5_AID_STATUS,
+        false,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+    );
     assert_eq!(ans.as_slice(), b"3.11=0");
 
     // Setup + signed Type 4 command
-    let body = command(&[0x03, 0x13, 0x00, 0x00, 0x10, 0x25, 0, 0, 0, 0], false, &mut phone_end, &mut msg_seq, &mut nonce_seq, &mut cmd_seq);
+    let body = command(
+        &[0x03, 0x13, 0x00, 0x00, 0x10, 0x25, 0, 0, 0, 0],
+        false,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+        &mut cmd_seq,
+    );
     assert!(body.len() == 0x1d && body[15] == 0x05);
-    let body = command(&[0x1f, 0x05, 0x49, 0x4e, 0x53, 0x2e, 0x07], true, &mut phone_end, &mut msg_seq, &mut nonce_seq, &mut cmd_seq);
+    let body = command(
+        &[0x1f, 0x05, 0x49, 0x4e, 0x53, 0x2e, 0x07],
+        true,
+        &mut phone_end,
+        &mut msg_seq,
+        &mut nonce_seq,
+        &mut cmd_seq,
+    );
     assert!(body.len() == 10 && body[0] == 0x1d);
     assert!(!lock.with_state(|s| s.st.basal_active));
 
     // Switch back to DASH via panel
-    assert!(dash_pod_panel_command(&lock, &mut pod_end, "{\"command\":\"setPodType\",\"value\":0}").is_ok());
+    assert!(dash_pod_panel_command(
+        &lock,
+        &mut pod_end,
+        "{\"command\":\"setPodType\",\"value\":0}"
+    )
+    .is_ok());
     lock.with_state(|s| {
         assert_eq!(s.st.pod_type, DashPodType::Dash as u8);
         assert!(!s.st.paired);
     });
-    assert_eq!(pod_end.state.lock().unwrap().adv_type, DashPodType::Dash as u8);
+    assert_eq!(
+        pod_end.state.lock().unwrap().adv_type,
+        DashPodType::Dash as u8
+    );
 
     pod_end.push(DashEvType::Stop, &[]);
     handle.join().unwrap();

@@ -115,7 +115,9 @@ mod inner {
             }
         }
         if addr == 0 {
-            log::info!("display: no screen at 0x3C/0x3D on GPIO {ESPSIM_DISPLAY_SDA}/{ESPSIM_DISPLAY_SCL}");
+            log::info!(
+                "display: no screen at 0x3C/0x3D on GPIO {ESPSIM_DISPLAY_SDA}/{ESPSIM_DISPLAY_SCL}"
+            );
             unsafe {
                 let _ = sys::i2c_del_master_bus(bus);
             }

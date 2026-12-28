@@ -345,9 +345,7 @@ impl TandemPump {
                     rq,
                     PumpFeaturesV1Response,
                     TdMsg::PumpFeaturesV1Response,
-                    PumpFeaturesV1Response {
-                        int_map: 0x0405,
-                    }
+                    PumpFeaturesV1Response { int_map: 0x0405 }
                 );
             }
             TdMsg::PumpFeaturesV2Request => {

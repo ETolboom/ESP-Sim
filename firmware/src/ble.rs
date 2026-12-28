@@ -17,7 +17,13 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
-#![allow(dead_code, unused_imports, unused_variables, unused_mut, static_mut_refs)]
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    static_mut_refs
+)]
 
 use std::collections::VecDeque;
 use std::ffi::{c_int, c_void, CString};
@@ -50,7 +56,9 @@ use crate::medtrum_app::MedtrumEv;
 #[cfg(feature = "pump-tandem")]
 use crate::tandem_app::TandemEv;
 #[cfg(feature = "pump-tandem")]
-use espsim_tandem::{td_chr_uuid, td_chr_writable, td_manufacturer_data, TdChr, TdPairingState, TD_SERVICE_UUID16};
+use espsim_tandem::{
+    td_chr_uuid, td_chr_writable, td_manufacturer_data, TdChr, TdPairingState, TD_SERVICE_UUID16,
+};
 
 #[cfg(feature = "pump-ypso")]
 use espsim_ypso::{
@@ -422,7 +430,12 @@ unsafe fn mbuf_flat(om: *mut sys::os_mbuf, buf: &mut [u8]) -> Result<usize, c_in
         return Err(sys::BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN as c_int);
     }
     let mut out_len: u16 = 0;
-    let rc = sys::ble_hs_mbuf_to_flat(om, buf.as_mut_ptr() as *mut c_void, buf.len() as u16, &mut out_len);
+    let rc = sys::ble_hs_mbuf_to_flat(
+        om,
+        buf.as_mut_ptr() as *mut c_void,
+        buf.len() as u16,
+        &mut out_len,
+    );
     if rc == 0 {
         Ok(out_len as usize)
     } else {
@@ -445,7 +458,9 @@ extern "C" fn gap_access(
         let chr = (*ctxt).__bindgen_anon_1.chr;
         if sys::ble_uuid_cmp((*chr).uuid, &GAP_APPEARANCE_UUID.u) == 0 {
             let appearance: u16 = 0;
-            return if sys::os_mbuf_append((*ctxt).om, &appearance as *const u16 as *const c_void, 2) == 0 {
+            return if sys::os_mbuf_append((*ctxt).om, &appearance as *const u16 as *const c_void, 2)
+                == 0
+            {
                 0
             } else {
                 sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -465,7 +480,12 @@ extern "C" fn gap_access(
                 DASH_ADVERTISED_NAME.to_string()
             }
         };
-        if sys::os_mbuf_append((*ctxt).om, name.as_ptr() as *const c_void, name.len() as u16) == 0 {
+        if sys::os_mbuf_append(
+            (*ctxt).om,
+            name.as_ptr() as *const c_void,
+            name.len() as u16,
+        ) == 0
+        {
             0
         } else {
             sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -564,7 +584,8 @@ extern "C" fn dex_access(
             } else {
                 0
             };
-            return if sys::os_mbuf_append((*ctxt).om, buf.as_ptr() as *const c_void, n as u16) == 0 {
+            return if sys::os_mbuf_append((*ctxt).om, buf.as_ptr() as *const c_void, n as u16) == 0
+            {
                 0
             } else {
                 sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -617,7 +638,8 @@ extern "C" fn air_access(
             } else {
                 0
             };
-            return if sys::os_mbuf_append((*ctxt).om, buf.as_ptr() as *const c_void, n as u16) == 0 {
+            return if sys::os_mbuf_append((*ctxt).om, buf.as_ptr() as *const c_void, n as u16) == 0
+            {
                 0
             } else {
                 sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -658,7 +680,12 @@ extern "C" fn ypso_access(
             let mut buf = [0u8; 64];
             match crate::ypso_app::on_read(c, &mut buf) {
                 Ok(n) => {
-                    return if sys::os_mbuf_append((*ctxt).om, buf.as_ptr() as *const c_void, n as u16) == 0 {
+                    return if sys::os_mbuf_append(
+                        (*ctxt).om,
+                        buf.as_ptr() as *const c_void,
+                        n as u16,
+                    ) == 0
+                    {
                         0
                     } else {
                         sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -736,7 +763,12 @@ extern "C" fn tandem_dis_access(
                 }
             }
         };
-        if sys::os_mbuf_append((*ctxt).om, text.as_ptr() as *const c_void, text.len() as u16) == 0 {
+        if sys::os_mbuf_append(
+            (*ctxt).om,
+            text.as_ptr() as *const c_void,
+            text.len() as u16,
+        ) == 0
+        {
             0
         } else {
             sys::BLE_ATT_ERR_INSUFFICIENT_RES as c_int
@@ -1098,8 +1130,8 @@ fn build_air_services() -> *const sys::ble_gatt_svc_def {
         | sys::BLE_GATT_CHR_F_NOTIFY) as u16;
     // ESP-IDF v5.5 NimBLE headers omit BLE_GATT_CHR_F_NOTIFY_INDICATE_{ENC,AUTHEN};
     // keep WRITE_ENC | WRITE_AUTHEN to require an authenticated bond for writes.
-    let air_secure = air_open
-        | (sys::BLE_GATT_CHR_F_WRITE_ENC | sys::BLE_GATT_CHR_F_WRITE_AUTHEN) as u16;
+    let air_secure =
+        air_open | (sys::BLE_GATT_CHR_F_WRITE_ENC | sys::BLE_GATT_CHR_F_WRITE_AUTHEN) as u16;
 
     let chr = |idx: usize, fl: u16| sys::ble_gatt_chr_def {
         uuid: &AIR_CHR_UUID[idx].u,
@@ -1189,7 +1221,13 @@ unsafe fn adv_start(
     params.tx_power = 127;
     params.sid = instance;
 
-    let mut rc = sys::ble_gap_ext_adv_configure(instance, &params, std::ptr::null_mut(), cb, std::ptr::null_mut());
+    let mut rc = sys::ble_gap_ext_adv_configure(
+        instance,
+        &params,
+        std::ptr::null_mut(),
+        cb,
+        std::ptr::null_mut(),
+    );
     if rc == 0 {
         if let Some(val) = addr {
             let a = sys::ble_addr_t {
@@ -1268,7 +1306,13 @@ fn pod_advertise_now() {
     {
         let (ptype, adv_id, adv_pdm_id, fault, alerts) = {
             let st = ADV.lock().unwrap();
-            (st.pod_type, st.adv_id, st.adv_pdm_id, st.adv_fault, st.adv_alerts)
+            (
+                st.pod_type,
+                st.adv_id,
+                st.adv_pdm_id,
+                st.adv_fault,
+                st.adv_alerts,
+            )
         };
         let mut uuids16 = [sys::ble_uuid16_t::default(); 9];
         let o5_uuid: sys::ble_uuid128_t;
@@ -1649,7 +1693,10 @@ unsafe fn ypso_note_peer(conn: u16) {
     }
     let flat: Vec<u8> = list.iter().flat_map(|x| x.iter().copied()).collect();
     store::save_ypso_peers(&flat);
-    log::info!("ble: YpsoPump bonded devices: {} of {YPSO_MAX_PEERS}", list.len());
+    log::info!(
+        "ble: YpsoPump bonded devices: {} of {YPSO_MAX_PEERS}",
+        list.len()
+    );
 }
 
 unsafe fn restore_cgm_irks() {
@@ -1679,7 +1726,11 @@ unsafe fn restore_cgm_irks() {
     let m = bond_cgm_irks(&all[..n], &mut pick);
     let mut ok = 0usize;
     for item in &pick[..m] {
-        if ble_hs_pvcy_add_entry(item.addr.val.as_ptr(), item.addr.addr_type, item.irk.as_ptr()) == 0
+        if ble_hs_pvcy_add_entry(
+            item.addr.val.as_ptr(),
+            item.addr.addr_type,
+            item.irk.as_ptr(),
+        ) == 0
         {
             ok += 1;
         }
@@ -1724,7 +1775,10 @@ unsafe fn pod_link_up(h: u16) {
     POD_CONN.store(h, Ordering::Relaxed);
     security_for(true);
     let is_ypso = YPSO_MODE.load(Ordering::Relaxed);
-    log::info!("ble: phone connected to {}", if is_ypso { "YpsoPump" } else { "pod" });
+    log::info!(
+        "ble: phone connected to {}",
+        if is_ypso { "YpsoPump" } else { "pod" }
+    );
     if is_ypso {
         #[cfg(feature = "pump-ypso")]
         crate::ypso_app::on_connect();
@@ -1749,7 +1803,11 @@ extern "C" fn pod_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) -
             sys::BLE_GAP_EVENT_DISCONNECT => {
                 let d = ev.__bindgen_anon_1.disconnect;
                 log::info!("ble: pump disconnected (reason 0x{:x})", d.reason);
-                let _ = repair_end(&mut *std::ptr::addr_of_mut!(PUMP_REPAIR), d.conn.conn_handle, false);
+                let _ = repair_end(
+                    &mut *std::ptr::addr_of_mut!(PUMP_REPAIR),
+                    d.conn.conn_handle,
+                    false,
+                );
                 POD_CONN.store(CONN_NONE, Ordering::Relaxed);
                 PASSKEY_SHOWN.store(-1, Ordering::Relaxed);
                 if YPSO_MODE.load(Ordering::Relaxed) {
@@ -1858,7 +1916,11 @@ unsafe fn air_gap_event(ev: &sys::ble_gap_event) {
                 return;
             }
             if ec.status != 0 {
-                let _ = repair_end(&mut *std::ptr::addr_of_mut!(CGM_REPAIR), ec.conn_handle, false);
+                let _ = repair_end(
+                    &mut *std::ptr::addr_of_mut!(CGM_REPAIR),
+                    ec.conn_handle,
+                    false,
+                );
             } else {
                 let mut d = sys::ble_gap_conn_desc::default();
                 if sys::ble_gap_conn_find(ec.conn_handle, &mut d) == 0 {
@@ -1868,7 +1930,11 @@ unsafe fn air_gap_event(ev: &sys::ble_gap_event) {
                         &id,
                         d.sec_state.authenticated() != 0,
                     );
-                    let _ = repair_end(&mut *std::ptr::addr_of_mut!(CGM_REPAIR), ec.conn_handle, kept);
+                    let _ = repair_end(
+                        &mut *std::ptr::addr_of_mut!(CGM_REPAIR),
+                        ec.conn_handle,
+                        kept,
+                    );
                 }
             }
         }
@@ -1936,7 +2002,10 @@ unsafe fn cgm_link_up(h: u16, air: bool) {
                 AirPeer::default()
             };
             if !crate::cgm_app::air_on_connect(slot, &p) {
-                let _ = sys::ble_gap_terminate(h, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
+                let _ = sys::ble_gap_terminate(
+                    h,
+                    sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8,
+                );
             } else if found && !addr_cmp(&d.peer_id_addr, &d.peer_ota_addr) {
                 let id = air_peer_from(&d.peer_id_addr);
                 crate::cgm_app::air_on_identity(slot, &id);
@@ -1962,7 +2031,8 @@ extern "C" fn cgm_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) -
                     cgm_advertise_now();
                 }
             }
-            sys::BLE_GAP_EVENT_ENC_CHANGE => {
+            sys::BLE_GAP_EVENT_ENC_CHANGE =>
+            {
                 #[cfg(feature = "cgm-air")]
                 if air {
                     air_gap_event(ev);
@@ -2006,7 +2076,11 @@ extern "C" fn cgm_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) -
             sys::BLE_GAP_EVENT_DISCONNECT => {
                 let d = ev.__bindgen_anon_1.disconnect;
                 let slot = cgm_slot(d.conn.conn_handle);
-                let _ = repair_end(&mut *std::ptr::addr_of_mut!(CGM_REPAIR), d.conn.conn_handle, false);
+                let _ = repair_end(
+                    &mut *std::ptr::addr_of_mut!(CGM_REPAIR),
+                    d.conn.conn_handle,
+                    false,
+                );
                 if slot >= 0 {
                     CGM_CONNS[slot as usize].store(CONN_NONE, Ordering::Relaxed);
                 }
@@ -2030,9 +2104,14 @@ extern "C" fn cgm_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) -
                 {
                     let sub = ev.__bindgen_anon_1.subscribe;
                     let on = sub.cur_notify() != 0 || sub.cur_indicate() != 0;
-                    for (c, chr) in [CgmChr::Comm, CgmChr::Control, CgmChr::Auth, CgmChr::Backfill]
-                        .into_iter()
-                        .enumerate()
+                    for (c, chr) in [
+                        CgmChr::Comm,
+                        CgmChr::Control,
+                        CgmChr::Auth,
+                        CgmChr::Backfill,
+                    ]
+                    .into_iter()
+                    .enumerate()
                     {
                         if sub.attr_handle == DEX_HANDLE[c] {
                             crate::cgm_app::on_subscribe(chr, on);
@@ -2040,7 +2119,8 @@ extern "C" fn cgm_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) -
                     }
                 }
             }
-            sys::BLE_GAP_EVENT_PASSKEY_ACTION | sys::BLE_GAP_EVENT_MTU => {
+            sys::BLE_GAP_EVENT_PASSKEY_ACTION | sys::BLE_GAP_EVENT_MTU =>
+            {
                 #[cfg(feature = "cgm-air")]
                 if air {
                     air_gap_event(ev);
@@ -2191,28 +2271,32 @@ extern "C" fn gap_listen(event: *mut sys::ble_gap_event, _arg: *mut c_void) -> c
         match ev.type_ as u32 {
             sys::BLE_GAP_EVENT_CONNECT => {
                 let c = ev.__bindgen_anon_1.connect;
-                log::info!("ble: gap connect link {} status {}", c.conn_handle, c.status);
+                log::info!(
+                    "ble: gap connect link {} status {}",
+                    c.conn_handle,
+                    c.status
+                );
             }
             sys::BLE_GAP_EVENT_DISCONNECT => {
                 let d = ev.__bindgen_anon_1.disconnect;
                 log::info!(
                     "ble: gap disconnect link {} reason 0x{:x}",
-                    d.conn.conn_handle, d.reason
+                    d.conn.conn_handle,
+                    d.reason
                 );
             }
             sys::BLE_GAP_EVENT_ADV_COMPLETE => {
                 let ac = ev.__bindgen_anon_1.adv_complete;
                 log::info!(
                     "ble: gap adv set {} ended reason {} link {}",
-                    ac.instance, ac.reason, ac.conn_handle
+                    ac.instance,
+                    ac.reason,
+                    ac.conn_handle
                 );
             }
             sys::BLE_GAP_EVENT_ENC_CHANGE => {
                 let ec = ev.__bindgen_anon_1.enc_change;
-                log::info!(
-                    "ble: gap enc link {} status {}",
-                    ec.conn_handle, ec.status
-                );
+                log::info!("ble: gap enc link {} status {}", ec.conn_handle, ec.status);
             }
             _ => {}
         }
@@ -2242,7 +2326,12 @@ extern "C" fn on_sync() {
         let _ = sys::ble_hs_id_copy_addr(own, addr.as_mut_ptr(), std::ptr::null_mut());
         log::info!(
             "ble: Bluetooth address {:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
-            addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]
+            addr[5],
+            addr[4],
+            addr[3],
+            addr[2],
+            addr[1],
+            addr[0]
         );
         SYNCED.store(true, Ordering::SeqCst);
         if MEDTRUM_MODE.load(Ordering::Relaxed) {
@@ -2284,7 +2373,11 @@ pub fn start(pump_mode: u8, fw: u8, adv_name: Option<&str>) {
                 st.ypso_name = name.to_string();
             }
         }
-        assert_eq!(sys::nimble_port_init(), sys::ESP_OK, "nimble_port_init failed");
+        assert_eq!(
+            sys::nimble_port_init(),
+            sys::ESP_OK,
+            "nimble_port_init failed"
+        );
         sys::ble_hs_cfg.sync_cb = Some(on_sync);
         sys::ble_hs_cfg.reset_cb = Some(on_reset);
         sys::ble_hs_cfg.store_status_cb = Some(sys::ble_store_util_status_rr);
@@ -2318,7 +2411,11 @@ pub fn start(pump_mode: u8, fw: u8, adv_name: Option<&str>) {
         tables.push(build_air_services());
 
         for tbl in tables {
-            assert_eq!(sys::ble_gatts_count_cfg(tbl), 0, "ble_gatts_count_cfg failed");
+            assert_eq!(
+                sys::ble_gatts_count_cfg(tbl),
+                0,
+                "ble_gatts_count_cfg failed"
+            );
             assert_eq!(sys::ble_gatts_add_svcs(tbl), 0, "ble_gatts_add_svcs failed");
         }
         ble_store_config_init();
@@ -2361,7 +2458,10 @@ pub fn adv_watch(now: i64) {
         (pd, cd)
     };
     if pump_due {
-        log::warn!("ble: restarting idle advertising set 0 ({})", set_name(POD_INSTANCE));
+        log::warn!(
+            "ble: restarting idle advertising set 0 ({})",
+            set_name(POD_INSTANCE)
+        );
         if MEDTRUM_MODE.load(Ordering::Relaxed) {
             medtrum_advertise_now();
         } else if TANDEM_MODE.load(Ordering::Relaxed) {
@@ -2371,7 +2471,10 @@ pub fn adv_watch(now: i64) {
         }
     }
     if cgm_due {
-        log::warn!("ble: restarting idle advertising set 1 ({})", set_name(CGM_INSTANCE));
+        log::warn!(
+            "ble: restarting idle advertising set 1 ({})",
+            set_name(CGM_INSTANCE)
+        );
         cgm_advertise_now();
     }
 }
@@ -2395,10 +2498,26 @@ pub fn diag_line() {
         log::info!(
             "ble: radio pump {}, CGM {}/{}, host links {host_links}, set0 {}, set1 {}",
             if pump_up { "up" } else { "none" },
-            if CGM_CONNS[0].load(Ordering::Relaxed) != CONN_NONE { "up" } else { "-" },
-            if CGM_CONNS[1].load(Ordering::Relaxed) != CONN_NONE { "up" } else { "-" },
-            if sys::ble_gap_ext_adv_active(POD_INSTANCE) != 0 { "on" } else { "off" },
-            if sys::ble_gap_ext_adv_active(CGM_INSTANCE) != 0 { "on" } else { "off" },
+            if CGM_CONNS[0].load(Ordering::Relaxed) != CONN_NONE {
+                "up"
+            } else {
+                "-"
+            },
+            if CGM_CONNS[1].load(Ordering::Relaxed) != CONN_NONE {
+                "up"
+            } else {
+                "-"
+            },
+            if sys::ble_gap_ext_adv_active(POD_INSTANCE) != 0 {
+                "on"
+            } else {
+                "off"
+            },
+            if sys::ble_gap_ext_adv_active(CGM_INSTANCE) != 0 {
+                "on"
+            } else {
+                "off"
+            },
         );
     }
 }
@@ -2507,7 +2626,13 @@ pub fn pod_notify_cmd(data: &[u8]) {
 #[cfg(feature = "pump-dash")]
 pub fn pod_notify_data(data: &[u8]) {
     let is_o5 = ADV.lock().unwrap().pod_type == DashPodType::O5 as u8;
-    let h = unsafe { if is_o5 { O5_DATA_HANDLE } else { DATA_HANDLE } };
+    let h = unsafe {
+        if is_o5 {
+            O5_DATA_HANDLE
+        } else {
+            DATA_HANDLE
+        }
+    };
     notify(POD_CONN.load(Ordering::Relaxed), h, data);
 }
 
@@ -2516,7 +2641,8 @@ pub fn pod_disconnect() {
     let c = POD_CONN.load(Ordering::Relaxed);
     if c != CONN_NONE {
         unsafe {
-            let _ = sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
+            let _ =
+                sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
         }
     }
 }
@@ -2547,7 +2673,8 @@ pub fn cgm_disconnect() {
     let c = CGM_CONNS[0].load(Ordering::Relaxed);
     if c != CONN_NONE {
         unsafe {
-            let _ = sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
+            let _ =
+                sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
         }
     }
 }
@@ -2578,7 +2705,10 @@ pub fn air_disconnect(slot: usize) {
         let c = CGM_CONNS[slot].load(Ordering::Relaxed);
         if c != CONN_NONE {
             unsafe {
-                let _ = sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
+                let _ = sys::ble_gap_terminate(
+                    c,
+                    sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8,
+                );
             }
         }
     }
@@ -2610,7 +2740,10 @@ pub fn air_forget(peer: &AirPeer) {
     STORE_NS_FORCE.store(1, Ordering::Relaxed);
     let rc = unsafe { sys::ble_store_util_delete_peer(&a) };
     STORE_NS_FORCE.store(-1, Ordering::Relaxed);
-    log::info!("ble: CareSens Air keys for ..{:02X} forgotten ({rc})", peer.val[0]);
+    log::info!(
+        "ble: CareSens Air keys for ..{:02X} forgotten ({rc})",
+        peer.val[0]
+    );
 }
 
 // ---- Medtrum adapter hooks ---------------------------------------------------
@@ -2622,13 +2755,25 @@ pub fn medtrum_next_event(timeout: Duration) -> Option<MedtrumEv> {
 
 #[cfg(feature = "pump-medtrum")]
 pub fn medtrum_notify(data: &[u8]) {
-    unsafe { notify(MEDTRUM_CONN.load(Ordering::Relaxed), MEDTRUM_WRITE_HANDLE, data) };
+    unsafe {
+        notify(
+            MEDTRUM_CONN.load(Ordering::Relaxed),
+            MEDTRUM_WRITE_HANDLE,
+            data,
+        )
+    };
 }
 
 #[cfg(feature = "pump-medtrum")]
 pub fn medtrum_notify_status(data: &[u8]) {
     if MEDTRUM_STATUS_NOTIFY.load(Ordering::Relaxed) {
-        unsafe { notify(MEDTRUM_CONN.load(Ordering::Relaxed), MEDTRUM_READ_HANDLE, data) };
+        unsafe {
+            notify(
+                MEDTRUM_CONN.load(Ordering::Relaxed),
+                MEDTRUM_READ_HANDLE,
+                data,
+            )
+        };
     }
 }
 
@@ -2651,7 +2796,13 @@ pub fn tandem_next_event(timeout: Duration) -> Option<TandemEv> {
 
 #[cfg(feature = "pump-tandem")]
 pub fn tandem_notify(chr: TdChr, data: &[u8]) {
-    unsafe { notify(TANDEM_CONN.load(Ordering::Relaxed), TANDEM_HANDLE[chr as usize], data) };
+    unsafe {
+        notify(
+            TANDEM_CONN.load(Ordering::Relaxed),
+            TANDEM_HANDLE[chr as usize],
+            data,
+        )
+    };
 }
 
 #[cfg(feature = "pump-tandem")]
@@ -2659,7 +2810,8 @@ pub fn tandem_disconnect() {
     let c = TANDEM_CONN.load(Ordering::Relaxed);
     if c != CONN_NONE {
         unsafe {
-            let _ = sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
+            let _ =
+                sys::ble_gap_terminate(c, sys::ble_error_codes_BLE_ERR_REM_USER_CONN_TERM as u8);
         }
     }
 }

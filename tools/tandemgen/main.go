@@ -52,8 +52,8 @@ func main() {
 	}
 
 	write(*root, "crates/espsim-tandem/src/msgs.rs", rustMsgs(layouts))
-	write(*root, "crates/espsim-tandem/tests/golden_msgs.rs", rustMessageVectors(layouts))
-	write(*root, "crates/espsim-tandem/tests/golden_tandem.rs", rustGolden())
+	write(*root, "crates/espsim-tandem/tests/generated/golden_msgs.rs", rustMessageVectors(layouts))
+	write(*root, "crates/espsim-tandem/tests/generated/golden_tandem.rs", rustGolden())
 
 	complete := 0
 	for _, m := range layouts {

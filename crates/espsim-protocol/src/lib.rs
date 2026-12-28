@@ -52,11 +52,7 @@ pub enum UsbReply {
 
 impl UsbReply {
     pub fn ok(id: u64, data: Value) -> Self {
-        Self::Ok {
-            id,
-            ok: true,
-            data,
-        }
+        Self::Ok { id, ok: true, data }
     }
 
     pub fn err(id: u64, error: impl Into<String>) -> Self {
@@ -292,7 +288,10 @@ mod tests {
         let req = parse_request(r#"{"id":7,"cmd":"pod.status"}"#).unwrap();
         assert_eq!(req.id, 7);
         assert_eq!(req.cmd, "pod.status");
-        assert_eq!(CommandRoute::from_usb_cmd(&req.cmd), CommandRoute::PodStatus);
+        assert_eq!(
+            CommandRoute::from_usb_cmd(&req.cmd),
+            CommandRoute::PodStatus
+        );
 
         let reply = UsbReply::ok(7, serde_json::json!({"paired": false}));
         let s = serde_json::to_string(&reply).unwrap();
@@ -385,6 +384,9 @@ mod tests {
             CommandRoute::from_http("POST", "/wifi"),
             CommandRoute::from_usb_cmd("wifi.set")
         );
-        assert_eq!(CommandRoute::from_http("GET", "/nope"), CommandRoute::Unknown);
+        assert_eq!(
+            CommandRoute::from_http("GET", "/nope"),
+            CommandRoute::Unknown
+        );
     }
 }

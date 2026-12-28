@@ -21,14 +21,14 @@ use crate::link::{
 use crate::message::{dash_decrypt_msg, dash_encrypt_raw};
 #[cfg(feature = "o5")]
 use crate::o5::{dash_o5_aid, DashO5Pair};
-#[cfg(feature = "o5")]
-use crate::DASH_MSG_PAIRING;
 use crate::pair::DashPair;
 use crate::response::{
     dash_rsp_detailed, dash_rsp_general, dash_rsp_message, dash_rsp_nack, dash_rsp_set_unique_id,
     dash_rsp_type1, dash_rsp_type3, dash_rsp_type46, dash_rsp_type5, dash_rsp_type50,
     dash_rsp_type51, dash_rsp_version, DashStatus,
 };
+#[cfg(feature = "o5")]
+use crate::DASH_MSG_PAIRING;
 use crate::{
     dash_state_fresh, DashAdv, DashCrash, DashIo, DashMsg, DashPanelIo, DashPodType, DashShared,
     DashState, DashStateLock, DASH_MSG_MAX, DASH_PROGRESS_BASAL_INITIALIZED,
@@ -356,13 +356,18 @@ fn response_body(st: &mut DashState, c: &DashCmd, t: i64, utc_offset_secs: i32) 
     }
 }
 
-fn send_and_take_ack<L: DashStateLock>(lock: &L, io: &mut dyn DashIo, m: &DashMsg) -> DashLinkStatus {
+fn send_and_take_ack<L: DashStateLock>(
+    lock: &L,
+    io: &mut dyn DashIo,
+    m: &DashMsg,
+) -> DashLinkStatus {
     let mut raw = [0u8; DASH_MSG_MAX + 32];
     let (o5, enc_len) = lock.with_state(|sh| {
         let Some(n) = m.marshal(&mut raw) else {
             return (false, None);
         };
-        let Some(en) = dash_encrypt_raw(&sh.st.ck, &sh.st.nonce_prefix, sh.st.nonce_seq, &mut raw, n)
+        let Some(en) =
+            dash_encrypt_raw(&sh.st.ck, &sh.st.nonce_prefix, sh.st.nonce_seq, &mut raw, n)
         else {
             return (false, None);
         };
@@ -379,14 +384,16 @@ fn send_and_take_ack<L: DashStateLock>(lock: &L, io: &mut dyn DashIo, m: &DashMs
         return r;
     }
 
-    let (r, ack_msg) =
-        dash_link_read_msg(o5, io, &mut |c| set_connected(lock, c), COMMAND_WAIT_MS);
+    let (r, ack_msg) = dash_link_read_msg(o5, io, &mut |c| set_connected(lock, c), COMMAND_WAIT_MS);
     let Some(mut ack) = ack_msg else {
         lock.with_state(|sh| {
             save_locked(sh, io);
             advertise_locked(sh, io, false);
         });
-        io.log('I', "no ACK for the response: the phone asks again next session");
+        io.log(
+            'I',
+            "no ACK for the response: the phone asks again next session",
+        );
         if matches!(r, DashLinkStatus::Timeout | DashLinkStatus::Error) {
             io.disconnect();
             return DashLinkStatus::Error;
@@ -448,11 +455,7 @@ fn command_loop<L: DashStateLock>(lock: &L, io: &mut dyn DashIo) -> DashLinkStat
             };
             let rsp = lock.with_state(|sh| {
                 sh.st.msg_seq = sh.st.msg_seq.wrapping_add(1);
-                let mut rm = DashMsg::new(
-                    crate::DASH_MSG_ENCRYPTED,
-                    m.dst,
-                    m.src,
-                );
+                let mut rm = DashMsg::new(crate::DASH_MSG_ENCRYPTED, m.dst, m.src);
                 rm.payload = aid;
                 rm.seq = sh.st.msg_seq;
                 rm.ack = true;
@@ -681,7 +684,8 @@ fn activation_o5<L: DashStateLock>(lock: &L, io: &mut dyn DashIo) -> DashLinkSta
     }
     let mut p0 = DashMsg::new(DASH_MSG_PAIRING, c.pod_id, c.pdm_id);
     p0.sas = true;
-    p0.payload.extend_from_slice(&[b'P', b'0', b'=', 0x00, 0x01, 0xa5]);
+    p0.payload
+        .extend_from_slice(&[b'P', b'0', b'=', 0x00, 0x01, 0xa5]);
     let r = write_setup(lock, io, &p0);
     if r != DashLinkStatus::Ok {
         return r;
@@ -706,7 +710,10 @@ fn session<L: DashStateLock>(lock: &L, io: &mut dyn DashIo) -> DashLinkStatus {
     if r != DashLinkStatus::Ok {
         return r;
     }
-    io.log('I', &format!("first command from the phone ({} bytes)", pkt.len()));
+    io.log(
+        'I',
+        &format!("first command from the phone ({} bytes)", pkt.len()),
+    );
     let (paired, pod_type) = lock.with_state(|sh| (sh.st.paired, sh.st.pod_type));
     if paired {
         return eap_aka(lock, io);
@@ -761,7 +768,11 @@ pub fn dash_pod_set_fault<L: DashStateLock>(lock: &L, io: &mut dyn DashPanelIo, 
     });
 }
 
-pub fn dash_pod_set_active_time<L: DashStateLock>(lock: &L, io: &mut dyn DashPanelIo, minutes: i32) {
+pub fn dash_pod_set_active_time<L: DashStateLock>(
+    lock: &L,
+    io: &mut dyn DashPanelIo,
+    minutes: i32,
+) {
     let now = io.now_ms();
     lock.with_state(|sh| {
         sh.st.activation_ms = now - i64::from(minutes) * 60_000;

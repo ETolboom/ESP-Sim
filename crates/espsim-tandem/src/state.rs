@@ -353,8 +353,7 @@ impl TandemState {
         io.random(&mut r);
         let serial = 10_000_000u32
             + ((u32::from(r[0]) << 16 | u32::from(r[1]) << 8 | u32::from(r[2])) % 90_000_000u32);
-        let code =
-            (u32::from(r[3]) << 16 | u32::from(r[4]) << 8 | u32::from(r[5])) % 1_000_000u32;
+        let code = (u32::from(r[3]) << 16 | u32::from(r[4]) << 8 | u32::from(r[5])) % 1_000_000u32;
         write_decimal(&mut st.serial[..8], serial);
         write_decimal(&mut st.pairing_code[..6], code);
         st
@@ -619,7 +618,8 @@ impl TandemPump {
     }
 
     pub fn pump_time_at(&self, io: &dyn TandemIo, ms: i64) -> u32 {
-        let s = ms / 1000 - TD_EPOCH_UNIX + i64::from(io.utc_offset_s())
+        let s = ms / 1000 - TD_EPOCH_UNIX
+            + i64::from(io.utc_offset_s())
             + i64::from(self.st.clock_adjust_s);
         if s < 0 {
             0

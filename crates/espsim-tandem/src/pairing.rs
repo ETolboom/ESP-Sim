@@ -55,7 +55,10 @@ impl TandemPump {
             TdMsg::CentralChallengeRequest | TdMsg::PumpChallengeRequest => {
                 self.log_fmt(
                     io,
-                    format_args!("{}: this pump pairs by its six digits only", rq.id.info().name),
+                    format_args!(
+                        "{}: this pump pairs by its six digits only",
+                        rq.id.info().name
+                    ),
                 );
                 true
             }
@@ -223,7 +226,12 @@ impl TandemPump {
         io.random(&mut cargo[KC_NONCE..KC_NONCE + 8]);
         let resp_digest = hmac_sha256(&key, &cargo[KC_NONCE..KC_NONCE + 8]);
         cargo[KC_DIGEST..KC_DIGEST + 32].copy_from_slice(&resp_digest);
-        self.reply(io, rq, TdMsg::Jpake4KeyConfirmationResponse, &cargo[..resp_size]);
+        self.reply(
+            io,
+            rq,
+            TdMsg::Jpake4KeyConfirmationResponse,
+            &cargo[..resp_size],
+        );
 
         if !self.jpake_quick {
             self.st.long_term_key = self.jpake_secret;

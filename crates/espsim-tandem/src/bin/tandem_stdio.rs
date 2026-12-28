@@ -23,7 +23,10 @@ impl TandemIo for StdioIo {
 
     fn random(&mut self, out: &mut [u8]) {
         for b in out.iter_mut() {
-            self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            self.seed = self
+                .seed
+                .wrapping_mul(1_664_525)
+                .wrapping_add(1_013_904_223);
             *b = (self.seed >> 24) as u8;
         }
     }

@@ -10,9 +10,9 @@ mod inner {
 
     use espsim_core::screen::SimStatus;
     use espsim_medtrum::{
-        serial_advert_bytes, serial_generate, serial_model, serial_parse, serial_valid,
-        Delivery, Frag, MedtrumPatch, MedtrumRec, PatchState, RecType, RequestAssembler, Status,
-        FRAGS_MAX, LOG_CAP, READS_CAP, STATUS_MAX,
+        serial_advert_bytes, serial_generate, serial_model, serial_parse, serial_valid, Delivery,
+        Frag, MedtrumPatch, MedtrumRec, PatchState, RecType, RequestAssembler, Status, FRAGS_MAX,
+        LOG_CAP, READS_CAP, STATUS_MAX,
     };
 
     use crate::config::ESPSIM_MEDTRUM_MODEL;
@@ -187,7 +187,8 @@ mod inner {
         delivery.seg_rate = rd_u16(&b, &mut i)?;
         delivery.seg_start = rd_u32(&b, &mut i)?;
         delivery.seg_delivered = rd_u32(&b, &mut i)?;
-        delivery.basal_profile_len = usize::from(rd_u8(&b, &mut i)?).min(delivery.basal_profile.len());
+        delivery.basal_profile_len =
+            usize::from(rd_u8(&b, &mut i)?).min(delivery.basal_profile.len());
         if let Some(prof) = b.get(i..i + delivery.basal_profile.len()) {
             delivery.basal_profile.copy_from_slice(prof);
         }
@@ -296,8 +297,8 @@ mod inner {
                     st.saved_log_patch = pid;
                     if newest != 0 {
                         let oldest = st.patch.log_oldest();
-                        let count = usize::from(newest.saturating_sub(oldest) + 1)
-                            .min(MEDTRUM_LOG_SAVE);
+                        let count =
+                            usize::from(newest.saturating_sub(oldest) + 1).min(MEDTRUM_LOG_SAVE);
                         let first_seq = newest - (count as u16) + 1;
                         let mut recs = Vec::with_capacity(count);
                         for i in 0..count {

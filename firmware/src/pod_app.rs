@@ -203,7 +203,11 @@ mod inner {
     pub fn start() {
         let restored = load_state_from_nvs();
         let mut rng = |buf: &mut [u8]| json_util::random_bytes(buf);
-        let shared = Box::new(DashShared::new(restored.as_ref(), json_util::now_ms(), &mut rng));
+        let shared = Box::new(DashShared::new(
+            restored.as_ref(),
+            json_util::now_ms(),
+            &mut rng,
+        ));
         if restored.is_some() {
             log::info!(
                 "pod: restored {} pod (paired={}, progress={}, reservoir={:.2} U)",
@@ -267,11 +271,7 @@ mod inner {
             return;
         }
         let loaded = load_state_from_nvs();
-        if always_new
-            || loaded
-                .as_ref()
-                .is_none_or(|s| s.pod_type != pod_type as u8)
-        {
+        if always_new || loaded.as_ref().is_none_or(|s| s.pod_type != pod_type as u8) {
             let mut rng = |buf: &mut [u8]| json_util::random_bytes(buf);
             let st = dash_state_fresh(json_util::now_ms(), pod_type, &mut rng);
             save_state_to_nvs(&st);

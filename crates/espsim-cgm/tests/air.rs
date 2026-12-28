@@ -14,7 +14,10 @@ use espsim_cgm::air_adc_table::{
 };
 #[cfg(feature = "air-replay")]
 use espsim_cgm::air_replay::*;
-use espsim_cgm::{cgm_current_state, cgm_name, cgm_state_fresh, Cgm, CgmChr, CgmIo, CgmKind, CgmReading, CGM_STATE_OK};
+use espsim_cgm::{
+    cgm_current_state, cgm_name, cgm_state_fresh, Cgm, CgmChr, CgmIo, CgmKind, CgmReading,
+    CGM_STATE_OK,
+};
 
 const TEST_KEY: &[u8; 32] = b"TEST-ONLY-not-the-vendor-key-000";
 const SERIAL: &str = "ZZSIM0012345";
@@ -316,8 +319,12 @@ fn test_identity() {
     assert!(cstr(&st.serial).starts_with("ZZSIM") && cstr(&st.serial).len() == 12);
     assert!((100_000..=999_999).contains(&st.pin));
     assert_eq!(st.addr[5] & 0xc0, 0xc0);
-    assert!(st.device_changes == 1 && st.refuse_previous && !st.same_repair_counts && st.max_conns == 1);
-    assert!(!air_valid_serial("abc") && !air_valid_serial("ZZSIM00123456") && air_valid_serial(SERIAL));
+    assert!(
+        st.device_changes == 1 && st.refuse_previous && !st.same_repair_counts && st.max_conns == 1
+    );
+    assert!(
+        !air_valid_serial("abc") && !air_valid_serial("ZZSIM00123456") && air_valid_serial(SERIAL)
+    );
 
     let mut out = [0u8; 32];
     let n = a.on_read(0, AirChr::Serial, &mut out);
@@ -342,9 +349,18 @@ fn test_identity() {
 fn test_bond_rules() {
     let (mut a, mut io) = fresh();
     link_up(&mut a, &mut io, 0, &PHONE);
-    assert_eq!(a.on_write(&mut io, 0, AirChr::Control, &[0xc0, 0x01]), AIR_WRITE_AUTH);
-    assert_eq!(a.on_write(&mut io, 0, AirChr::Records, &[0xc0, 0x01]), AIR_WRITE_AUTH);
-    assert_eq!(a.on_encrypted(&mut io, 0, &PHONE, false, true), AirBond::RefuseUnauth);
+    assert_eq!(
+        a.on_write(&mut io, 0, AirChr::Control, &[0xc0, 0x01]),
+        AIR_WRITE_AUTH
+    );
+    assert_eq!(
+        a.on_write(&mut io, 0, AirChr::Records, &[0xc0, 0x01]),
+        AIR_WRITE_AUTH
+    );
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &PHONE, false, true),
+        AirBond::RefuseUnauth
+    );
     io.flush_disconnects(&mut a);
     assert_eq!(io.disconnects[0], 1);
     assert!(!a.st.bonded);
@@ -359,7 +375,10 @@ fn test_bond_rules() {
 
     io.forgets = 0;
     link_up(&mut a, &mut io, 0, &OTHER);
-    assert_eq!(a.on_encrypted(&mut io, 0, &OTHER, true, false), AirBond::RefuseStale);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &OTHER, true, false),
+        AirBond::RefuseStale
+    );
     io.flush_disconnects(&mut a);
     assert_eq!(io.forgets, 1);
     assert_eq!(io.forgot, OTHER);
@@ -379,7 +398,10 @@ fn test_bond_rules() {
     link_up(&mut a, &mut io, 0, &OTHER);
     a.st.device_changes = 5;
     assert!(a.may_pair(&mut io, 0));
-    assert_eq!(a.on_encrypted(&mut io, 0, &PHONE, true, true), AirBond::RefusePrevious);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &PHONE, true, true),
+        AirBond::RefusePrevious
+    );
     io.flush_disconnects(&mut a);
     a.st.device_changes = 1;
 
@@ -387,7 +409,10 @@ fn test_bond_rules() {
     a.on_disconnect(&mut io, 0);
     link_up(&mut a, &mut io, 0, &OTHER);
     a.may_pair(&mut io, 0);
-    assert_eq!(a.on_encrypted(&mut io, 0, &OTHER, true, true), AirBond::RefuseLimit);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &OTHER, true, true),
+        AirBond::RefuseLimit
+    );
     io.flush_disconnects(&mut a);
     assert_eq!(a.st.peer, WATCH);
 
@@ -491,7 +516,10 @@ fn test_burst() {
 
     let mut later = a.st.clone();
     later.activated += 17;
-    assert_eq!(air_burst_second(&later), (sec + 17) % AIR_BURST_PERIOD as i32);
+    assert_eq!(
+        air_burst_second(&later),
+        (sec + 17) % AIR_BURST_PERIOD as i32
+    );
 
     io.now = 1_700_000_040 + i64::from(sec) + AIR_BURST_LEN;
     let mut on_ticks = 0;
@@ -537,14 +565,26 @@ fn test_burst() {
 
 #[test]
 fn test_private_holder() {
-    let pub_p = AirPeer { kind: 0, val: [0xe0, 0x4e, 0x01, 0x02, 0x03, 0x04] };
-    let rpa1 = AirPeer { kind: 1, val: [0xd1, 0x11, 0x22, 0x33, 0x44, 0x55] };
-    let rpa2 = AirPeer { kind: 1, val: [0xc8, 0x66, 0x77, 0x88, 0x99, 0x4a] };
+    let pub_p = AirPeer {
+        kind: 0,
+        val: [0xe0, 0x4e, 0x01, 0x02, 0x03, 0x04],
+    };
+    let rpa1 = AirPeer {
+        kind: 1,
+        val: [0xd1, 0x11, 0x22, 0x33, 0x44, 0x55],
+    };
+    let rpa2 = AirPeer {
+        kind: 1,
+        val: [0xc8, 0x66, 0x77, 0x88, 0x99, 0x4a],
+    };
     let (mut a, mut io) = fresh();
     a.set_rules(&mut io, 1, true, false, 1);
     link_up(&mut a, &mut io, 0, &rpa1);
     assert!(a.may_pair(&mut io, 0));
-    assert_eq!(a.on_encrypted(&mut io, 0, &pub_p, true, true), AirBond::First);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &pub_p, true, true),
+        AirBond::First
+    );
     a.on_disconnect(&mut io, 0);
     a.st.changes_used = 1;
 
@@ -556,7 +596,10 @@ fn test_private_holder() {
     a.on_identity(&mut io, 0, &pub_p);
     assert!(a.pair_allowed(&mut io, 0));
     assert!(a.may_pair(&mut io, 0));
-    assert_eq!(a.on_encrypted(&mut io, 0, &pub_p, true, true), AirBond::Same);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &pub_p, true, true),
+        AirBond::Same
+    );
     assert_eq!(a.st.changes_used, 1);
     assert_eq!(a.st.peer, pub_p);
     a.on_disconnect(&mut io, 0);
@@ -575,7 +618,10 @@ fn test_private_holder() {
     link_up(&mut a, &mut io, 0, &rpa1);
     a.on_identity(&mut io, 0, &pub_p);
     assert!(a.may_pair(&mut io, 0));
-    assert_eq!(a.on_encrypted(&mut io, 0, &pub_p, true, true), AirBond::Change);
+    assert_eq!(
+        a.on_encrypted(&mut io, 0, &pub_p, true, true),
+        AirBond::Change
+    );
     assert_eq!(a.st.changes_used, 2);
     a.on_disconnect(&mut io, 0);
 }
@@ -657,7 +703,13 @@ fn test_app_info() {
 
     let (mut a, mut io) = bonded();
     a.st.sw = 13;
-    write(&mut a, &mut io, 0, AirChr::Control, "c001102700000000010000");
+    write(
+        &mut a,
+        &mut io,
+        0,
+        AirChr::Control,
+        "c001102700000000010000",
+    );
     assert_eq!(a.key_check, AIR_KEY_LEGACY);
     assert_eq!(io.sent.len(), 1);
     assert_eq!(io.sent[0].2.len(), AIR_APPINFO_LEN_OLD);
@@ -731,7 +783,10 @@ fn test_sensor_info() {
     let mut want = [0u8; AIR_INFO_LEN];
     air_info_blob(&a.st, false, &mut want);
     assert_eq!(got.as_slice(), want.as_slice());
-    assert_eq!(air_crc16(&got[..AIR_INFO_LEN - 2]), u16::from_be_bytes([got[724], got[725]]));
+    assert_eq!(
+        air_crc16(&got[..AIR_INFO_LEN - 2]),
+        u16::from_be_bytes([got[724], got[725]])
+    );
 
     io.clear();
     a.on_mtu(&mut io, 0, 100);
@@ -745,7 +800,10 @@ fn test_sensor_info() {
     }
     assert_eq!(got.len(), AIR_INFO_LEN);
     assert_eq!(io.sent.len(), 11);
-    assert_ne!(air_crc16(&got[..AIR_INFO_LEN - 2]), u16::from_be_bytes([got[724], got[725]]));
+    assert_ne!(
+        air_crc16(&got[..AIR_INFO_LEN - 2]),
+        u16::from_be_bytes([got[724], got[725]])
+    );
 }
 
 #[test]
@@ -1007,9 +1065,17 @@ fn test_replay_loader() {
     let mut v2 = rp_file.clone();
     v2[..8].copy_from_slice(AIR_REPLAY_MAGIC2);
     for k in 1..=200u32 {
-        let kind = if k == 2 { AIR_EXP_ABOVE } else { AIR_EXP_NUMBER };
+        let kind = if k == 2 {
+            AIR_EXP_ABOVE
+        } else {
+            AIR_EXP_NUMBER
+        };
         let val = (100 + k) as u16;
-        let cal = if k == 1 { AIR_CAL_WARM_UP } else { AIR_CAL_ALLOWED };
+        let cal = if k == 1 {
+            AIR_CAL_WARM_UP
+        } else {
+            AIR_CAL_ALLOWED
+        };
         v2.push(kind);
         v2.extend_from_slice(&val.to_le_bytes());
         v2.push((-2i8) as u8);
@@ -1021,7 +1087,10 @@ fn test_replay_loader() {
     assert_eq!(rs.count, 200);
     assert_eq!(rs.record(200).unwrap().adc[29], 200 * 10 + 29);
     let e1 = rs.expected(1).unwrap();
-    assert_eq!((e1.kind, e1.value, e1.trend, e1.cal), (AIR_EXP_NUMBER, 101, -2, AIR_CAL_WARM_UP));
+    assert_eq!(
+        (e1.kind, e1.value, e1.trend, e1.cal),
+        (AIR_EXP_NUMBER, 101, -2, AIR_CAL_WARM_UP)
+    );
     let e2 = rs.expected(2).unwrap();
     assert_eq!((e2.kind, e2.cal), (AIR_EXP_ABOVE, AIR_CAL_ALLOWED));
     assert!(rs.expected(0).is_none() && rs.expected(201).is_none());
@@ -1074,7 +1143,10 @@ fn test_replay() {
     assert_eq!(core.as_slice(), r.info);
     let mut blob = [0u8; AIR_INFO_LEN];
     air_replay_info_blob(&r, false, &mut blob);
-    assert_eq!(air_crc16(&blob[..AIR_INFO_LEN - 2]), u16::from_be_bytes([blob[724], blob[725]]));
+    assert_eq!(
+        air_crc16(&blob[..AIR_INFO_LEN - 2]),
+        u16::from_be_bytes([blob[724], blob[725]])
+    );
 
     io.clear();
     write(&mut a, &mut io, 0, AirChr::Control, "c00200000000");

@@ -7,9 +7,7 @@
 
 use alloc::format;
 
-use crate::cgm::{
-    Cgm, CgmInsulin, CgmIo, CgmMeal, CgmPerson, CGM_INSULIN_BUCKETS, CGM_MEALS,
-};
+use crate::cgm::{Cgm, CgmInsulin, CgmIo, CgmMeal, CgmPerson, CGM_INSULIN_BUCKETS, CGM_MEALS};
 
 const INSULIN_PEAK: f32 = 75.0;
 const INSULIN_DIA: f32 = 360.0;
@@ -122,36 +120,246 @@ struct Food {
 }
 
 const FOODS: [Food; 30] = [
-    Food { name: "porridge with banana", when: When::Breakfast, lo: 45, hi: 60, absorb: 150, delay: 0 },
-    Food { name: "toast and jam", when: When::Breakfast, lo: 30, hi: 45, absorb: 110, delay: 0 },
-    Food { name: "cereal and milk", when: When::Breakfast, lo: 40, hi: 55, absorb: 120, delay: 0 },
-    Food { name: "eggs on toast", when: When::Breakfast, lo: 20, hi: 30, absorb: 160, delay: 15 },
-    Food { name: "yoghurt and granola", when: When::Breakfast, lo: 30, hi: 45, absorb: 140, delay: 0 },
-    Food { name: "pancakes and syrup", when: When::Breakfast, lo: 55, hi: 75, absorb: 130, delay: 10 },
-    Food { name: "sandwich", when: When::Lunch, lo: 40, hi: 55, absorb: 150, delay: 0 },
-    Food { name: "sushi", when: When::Lunch, lo: 50, hi: 70, absorb: 130, delay: 0 },
-    Food { name: "salad and a bread roll", when: When::Lunch, lo: 25, hi: 35, absorb: 150, delay: 10 },
-    Food { name: "burrito", when: When::Lunch, lo: 60, hi: 80, absorb: 200, delay: 30 },
-    Food { name: "soup and bread", when: When::Lunch, lo: 35, hi: 50, absorb: 140, delay: 0 },
-    Food { name: "burger and fries", when: When::Lunch, lo: 60, hi: 80, absorb: 240, delay: 40 },
-    Food { name: "an apple", when: When::Snack, lo: 15, hi: 20, absorb: 90, delay: 0 },
-    Food { name: "biscuits", when: When::Snack, lo: 20, hi: 30, absorb: 80, delay: 0 },
-    Food { name: "a banana", when: When::Snack, lo: 20, hi: 27, absorb: 90, delay: 0 },
-    Food { name: "crisps", when: When::Snack, lo: 15, hi: 20, absorb: 120, delay: 10 },
-    Food { name: "a muesli bar", when: When::Snack, lo: 20, hi: 25, absorb: 100, delay: 0 },
-    Food { name: "a latte and a muffin", when: When::Snack, lo: 35, hi: 50, absorb: 120, delay: 10 },
-    Food { name: "pasta bolognese", when: When::Dinner, lo: 70, hi: 90, absorb: 210, delay: 20 },
-    Food { name: "pizza", when: When::Dinner, lo: 70, hi: 100, absorb: 300, delay: 60 },
-    Food { name: "curry and rice", when: When::Dinner, lo: 70, hi: 90, absorb: 240, delay: 30 },
-    Food { name: "stir-fry with noodles", when: When::Dinner, lo: 55, hi: 75, absorb: 180, delay: 10 },
-    Food { name: "steak and potatoes", when: When::Dinner, lo: 40, hi: 60, absorb: 220, delay: 30 },
-    Food { name: "fish and chips", when: When::Dinner, lo: 70, hi: 90, absorb: 260, delay: 45 },
-    Food { name: "roast chicken and vegetables", when: When::Dinner, lo: 30, hi: 45, absorb: 200, delay: 25 },
-    Food { name: "ice cream", when: When::Late, lo: 20, hi: 30, absorb: 150, delay: 20 },
-    Food { name: "toast", when: When::Late, lo: 15, hi: 25, absorb: 100, delay: 0 },
-    Food { name: "hot chocolate", when: When::Late, lo: 20, hi: 25, absorb: 90, delay: 0 },
-    Food { name: "glucose tablets", when: When::Hypo, lo: 15, hi: 16, absorb: 30, delay: 0 },
-    Food { name: "orange juice", when: When::Hypo, lo: 15, hi: 20, absorb: 40, delay: 0 },
+    Food {
+        name: "porridge with banana",
+        when: When::Breakfast,
+        lo: 45,
+        hi: 60,
+        absorb: 150,
+        delay: 0,
+    },
+    Food {
+        name: "toast and jam",
+        when: When::Breakfast,
+        lo: 30,
+        hi: 45,
+        absorb: 110,
+        delay: 0,
+    },
+    Food {
+        name: "cereal and milk",
+        when: When::Breakfast,
+        lo: 40,
+        hi: 55,
+        absorb: 120,
+        delay: 0,
+    },
+    Food {
+        name: "eggs on toast",
+        when: When::Breakfast,
+        lo: 20,
+        hi: 30,
+        absorb: 160,
+        delay: 15,
+    },
+    Food {
+        name: "yoghurt and granola",
+        when: When::Breakfast,
+        lo: 30,
+        hi: 45,
+        absorb: 140,
+        delay: 0,
+    },
+    Food {
+        name: "pancakes and syrup",
+        when: When::Breakfast,
+        lo: 55,
+        hi: 75,
+        absorb: 130,
+        delay: 10,
+    },
+    Food {
+        name: "sandwich",
+        when: When::Lunch,
+        lo: 40,
+        hi: 55,
+        absorb: 150,
+        delay: 0,
+    },
+    Food {
+        name: "sushi",
+        when: When::Lunch,
+        lo: 50,
+        hi: 70,
+        absorb: 130,
+        delay: 0,
+    },
+    Food {
+        name: "salad and a bread roll",
+        when: When::Lunch,
+        lo: 25,
+        hi: 35,
+        absorb: 150,
+        delay: 10,
+    },
+    Food {
+        name: "burrito",
+        when: When::Lunch,
+        lo: 60,
+        hi: 80,
+        absorb: 200,
+        delay: 30,
+    },
+    Food {
+        name: "soup and bread",
+        when: When::Lunch,
+        lo: 35,
+        hi: 50,
+        absorb: 140,
+        delay: 0,
+    },
+    Food {
+        name: "burger and fries",
+        when: When::Lunch,
+        lo: 60,
+        hi: 80,
+        absorb: 240,
+        delay: 40,
+    },
+    Food {
+        name: "an apple",
+        when: When::Snack,
+        lo: 15,
+        hi: 20,
+        absorb: 90,
+        delay: 0,
+    },
+    Food {
+        name: "biscuits",
+        when: When::Snack,
+        lo: 20,
+        hi: 30,
+        absorb: 80,
+        delay: 0,
+    },
+    Food {
+        name: "a banana",
+        when: When::Snack,
+        lo: 20,
+        hi: 27,
+        absorb: 90,
+        delay: 0,
+    },
+    Food {
+        name: "crisps",
+        when: When::Snack,
+        lo: 15,
+        hi: 20,
+        absorb: 120,
+        delay: 10,
+    },
+    Food {
+        name: "a muesli bar",
+        when: When::Snack,
+        lo: 20,
+        hi: 25,
+        absorb: 100,
+        delay: 0,
+    },
+    Food {
+        name: "a latte and a muffin",
+        when: When::Snack,
+        lo: 35,
+        hi: 50,
+        absorb: 120,
+        delay: 10,
+    },
+    Food {
+        name: "pasta bolognese",
+        when: When::Dinner,
+        lo: 70,
+        hi: 90,
+        absorb: 210,
+        delay: 20,
+    },
+    Food {
+        name: "pizza",
+        when: When::Dinner,
+        lo: 70,
+        hi: 100,
+        absorb: 300,
+        delay: 60,
+    },
+    Food {
+        name: "curry and rice",
+        when: When::Dinner,
+        lo: 70,
+        hi: 90,
+        absorb: 240,
+        delay: 30,
+    },
+    Food {
+        name: "stir-fry with noodles",
+        when: When::Dinner,
+        lo: 55,
+        hi: 75,
+        absorb: 180,
+        delay: 10,
+    },
+    Food {
+        name: "steak and potatoes",
+        when: When::Dinner,
+        lo: 40,
+        hi: 60,
+        absorb: 220,
+        delay: 30,
+    },
+    Food {
+        name: "fish and chips",
+        when: When::Dinner,
+        lo: 70,
+        hi: 90,
+        absorb: 260,
+        delay: 45,
+    },
+    Food {
+        name: "roast chicken and vegetables",
+        when: When::Dinner,
+        lo: 30,
+        hi: 45,
+        absorb: 200,
+        delay: 25,
+    },
+    Food {
+        name: "ice cream",
+        when: When::Late,
+        lo: 20,
+        hi: 30,
+        absorb: 150,
+        delay: 20,
+    },
+    Food {
+        name: "toast",
+        when: When::Late,
+        lo: 15,
+        hi: 25,
+        absorb: 100,
+        delay: 0,
+    },
+    Food {
+        name: "hot chocolate",
+        when: When::Late,
+        lo: 20,
+        hi: 25,
+        absorb: 90,
+        delay: 0,
+    },
+    Food {
+        name: "glucose tablets",
+        when: When::Hypo,
+        lo: 15,
+        hi: 16,
+        absorb: 30,
+        delay: 0,
+    },
+    Food {
+        name: "orange juice",
+        when: When::Hypo,
+        lo: 15,
+        hi: 20,
+        absorb: 40,
+        delay: 0,
+    },
 ];
 
 pub const N_FOODS: usize = FOODS.len();
@@ -243,8 +451,16 @@ fn add_insulin(p: &mut CgmPerson, hundredths: i32) {
 
 fn step(c: &mut Cgm, io: &mut dyn CgmIo, minute: i64) {
     let t = minute * 60;
-    let isf = if c.st.isf != 0 { f32::from(c.st.isf) } else { 45.0 };
-    let icr = if c.st.icr != 0 { f32::from(c.st.icr) } else { 10.0 };
+    let isf = if c.st.isf != 0 {
+        f32::from(c.st.isf)
+    } else {
+        45.0
+    };
+    let icr = if c.st.icr != 0 {
+        f32::from(c.st.icr)
+    } else {
+        10.0
+    };
     let need = if c.st.basal_need != 0 {
         f32::from(c.st.basal_need)
     } else {
@@ -325,7 +541,10 @@ fn step(c: &mut Cgm, io: &mut dyn CgmIo, minute: i64) {
         );
         add_meal(c, t, food, grams);
         c.st.person.treated_t = t;
-        io.log(&format!("low: the person treats it with {}", cgm_food_name(food)));
+        io.log(&format!(
+            "low: the person treats it with {}",
+            cgm_food_name(food)
+        ));
     }
 
     let p = &mut c.st.person;

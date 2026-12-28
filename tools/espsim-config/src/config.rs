@@ -264,7 +264,10 @@ impl SimConfig {
     pub fn presets() -> Vec<(&'static str, Self)> {
         vec![
             ("All (S3)", Self::preset_all_s3()),
-            ("Omnipod + Dexcom (C3 slim)", Self::preset_omnipod_dexcom_c3()),
+            (
+                "Omnipod + Dexcom (C3 slim)",
+                Self::preset_omnipod_dexcom_c3(),
+            ),
             ("Tandem + Dexcom (C3)", Self::preset_tandem_dexcom_c3()),
             ("Medtrum + Air (C3)", Self::preset_medtrum_air_c3()),
             ("CGM Only (C3)", Self::preset_cgm_only_c3()),
@@ -303,8 +306,7 @@ impl SimConfig {
                     .with_context(|| format!("failed to create dir {}", parent.display()))?;
             }
         }
-        fs::write(path, text)
-            .with_context(|| format!("failed to write config {}", path.display()))
+        fs::write(path, text).with_context(|| format!("failed to write config {}", path.display()))
     }
 
     /// Returns `(errors, warnings)`. Hard errors fail validation.
@@ -323,7 +325,9 @@ impl SimConfig {
         }
 
         if self.pumps.omnipod5 && !self.pumps.dash {
-            warnings.push("Omnipod 5 shares the dashpod core; dash core will be linked automatically.".into());
+            warnings.push(
+                "Omnipod 5 shares the dashpod core; dash core will be linked automatically.".into(),
+            );
         }
 
         if self.cgms.air_replay_path.is_some() && !self.cgms.caresens_air {
@@ -331,7 +335,10 @@ impl SimConfig {
         }
         if let Some(ref replay) = self.cgms.air_replay_path {
             if !replay.exists() {
-                warnings.push(format!("air_replay_path does not exist yet: {}", replay.display()));
+                warnings.push(format!(
+                    "air_replay_path does not exist yet: {}",
+                    replay.display()
+                ));
             }
         }
 

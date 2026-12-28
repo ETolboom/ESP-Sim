@@ -81,7 +81,11 @@ fn main() {
 
     store::init();
     let err = unsafe { sys::esp_event_loop_create_default() };
-    assert_eq!(err, sys::ESP_OK, "esp_event_loop_create_default failed: {err}");
+    assert_eq!(
+        err,
+        sys::ESP_OK,
+        "esp_event_loop_create_default failed: {err}"
+    );
 
     let tz = store::load_tz().unwrap_or_else(|| ESPSIM_TZ.to_string());
     json_util::set_tz_env(&tz);

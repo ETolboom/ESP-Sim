@@ -35,14 +35,19 @@ impl Rig {
         };
         rig.p.tick(rig.clock_ms);
         rig.set_time(T0);
-        let activate = [0, 12, 1, 6, 0, 0, 30, 32, 3, 16, 14, 0, 0, 1, 1, 0x00, 0x40, 0x01];
+        let activate = [
+            0, 12, 1, 6, 0, 0, 30, 32, 3, 16, 14, 0, 0, 1, 1, 0x00, 0x40, 0x01,
+        ];
         rig.send(cmd::ACTIVATE, &activate);
         rig
     }
 
     fn send(&mut self, command: u8, content: &[u8]) -> PacketDecoder {
         let mut frags = [Frag::default(); FRAGS_MAX];
-        let n = self.p.handle(command, self.seq, content, &mut frags).unwrap();
+        let n = self
+            .p
+            .handle(command, self.seq, content, &mut frags)
+            .unwrap();
         self.seq = self.seq.wrapping_add(1);
         let mut pkt = PacketDecoder::new(command);
         for f in &frags[..n] {
@@ -149,9 +154,25 @@ fn test_temp_cancelled_expires_and_replaced() {
     rig.send(cmd::CANCEL_TEMP_BASAL, &[]);
     assert_eq!(rig.p.log_newest(), 3);
     let r = rig.read_record(2, PATCH);
-    check_basal(&r, BASAL_STANDARD, EndReason::SUCCESS, T0, T0 + 1800, 20, 10);
+    check_basal(
+        &r,
+        BASAL_STANDARD,
+        EndReason::SUCCESS,
+        T0,
+        T0 + 1800,
+        20,
+        10,
+    );
     let r = rig.read_record(3, PATCH);
-    check_basal(&r, BASAL_ABSOLUTE_TEMP, EndReason::SUCCESS, T0 + 1800, T0 + 2700, 40, lost);
+    check_basal(
+        &r,
+        BASAL_ABSOLUTE_TEMP,
+        EndReason::SUCCESS,
+        T0 + 1800,
+        T0 + 2700,
+        40,
+        lost,
+    );
 
     let mut rig = Rig::activated();
     rig.set_temp(60, 10);
@@ -160,7 +181,15 @@ fn test_temp_cancelled_expires_and_replaced() {
     rig.pass(60);
     assert_eq!(rig.p.log_newest(), 3);
     let r = rig.read_record(3, PATCH);
-    check_basal(&r, BASAL_ABSOLUTE_TEMP, EndReason::SUCCESS, T0, T0 + 600, 60, 10);
+    check_basal(
+        &r,
+        BASAL_ABSOLUTE_TEMP,
+        EndReason::SUCCESS,
+        T0,
+        T0 + 600,
+        60,
+        10,
+    );
     assert!(rig.p.delivery.seg_open && rig.p.delivery.seg_type == BASAL_STANDARD);
     assert_eq!(rig.p.delivery.seg_start, T0 + 600);
 
@@ -203,7 +232,15 @@ fn test_bolus_and_suspend_resume() {
     assert_eq!(rig.p.log_newest(), 4);
 
     let r = rig.read_record(2, PATCH);
-    check_basal(&r, BASAL_STANDARD, EndReason::SUSPEND_MANUAL, T0, T0 + 600, 20, 3);
+    check_basal(
+        &r,
+        BASAL_STANDARD,
+        EndReason::SUSPEND_MANUAL,
+        T0,
+        T0 + 600,
+        20,
+        3,
+    );
 
     let r = rig.read_record(3, PATCH);
     assert_eq!(r.len, 6 + 12 + 16 + 5);
@@ -237,14 +274,26 @@ fn test_read_is_pure_new_patch_stop_and_layout() {
     let none = rig.read_record(0, PATCH);
     assert_eq!(none.response_code, response::NO_RECORD);
     assert_eq!(none.len, 6);
-    assert_eq!(rig.read_record(newest + 1, PATCH).response_code, response::NO_RECORD);
-    assert_eq!(rig.read_record(1, 0x4321).response_code, response::NO_RECORD);
+    assert_eq!(
+        rig.read_record(newest + 1, PATCH).response_code,
+        response::NO_RECORD
+    );
+    assert_eq!(
+        rig.read_record(1, 0x4321).response_code,
+        response::NO_RECORD
+    );
 
     assert_eq!(rig.p.reads.total, 5);
     let last = rig.p.reads.get(0).unwrap();
-    assert_eq!((last.index, last.patch_id, last.response_code, last.rec_type), (1, 0x4321, response::NO_RECORD, 0));
+    assert_eq!(
+        (last.index, last.patch_id, last.response_code, last.rec_type),
+        (1, 0x4321, response::NO_RECORD, 0)
+    );
     let first = rig.p.reads.get(4).unwrap();
-    assert_eq!((first.index, first.response_code, first.rec_type), (2, response::OK, RecType::BASAL));
+    assert_eq!(
+        (first.index, first.response_code, first.rec_type),
+        (2, response::OK, RecType::BASAL)
+    );
     assert!(rig.p.reads.get(5).is_none());
 
     // New patch
@@ -268,9 +317,15 @@ fn test_read_is_pure_new_patch_stop_and_layout() {
     assert_eq!(rd16(&stop.data[6..8]), 3);
     assert_eq!(rig.p.log.count, 3);
     let bolus = rig.p.log.small[1];
-    assert_eq!((bolus.rec_type, bolus.b, bolus.v1), (RecType::BOLUS, BOLUS_CAUSE_STOPPED, 10));
+    assert_eq!(
+        (bolus.rec_type, bolus.b, bolus.v1),
+        (RecType::BOLUS, BOLUS_CAUSE_STOPPED, 10)
+    );
     let seg = rig.p.log.small[2];
-    assert_eq!((seg.rec_type, seg.b, seg.t1), (RecType::BASAL, EndReason::STOP, T0 + 120));
+    assert_eq!(
+        (seg.rec_type, seg.b, seg.t1),
+        (RecType::BASAL, EndReason::STOP, T0 + 120)
+    );
 
     // Layout
     let mut rig = Rig::activated();
@@ -371,7 +426,10 @@ fn test_clock_sets_panel_halt_wrap_and_restore() {
     };
     assert_eq!(qrig.p.log_newest(), 4);
     assert_eq!(qrig.p.log_oldest(), 3);
-    assert_eq!(qrig.read_record(2, PATCH).response_code, response::NO_RECORD);
+    assert_eq!(
+        qrig.read_record(2, PATCH).response_code,
+        response::NO_RECORD
+    );
     let got = qrig.read_record(4, PATCH);
     assert_eq!(&got.data[6..got.len], &want.data[6..want.len]);
 }

@@ -2,8 +2,8 @@
 # Regenerates the simulated Tandem pump's message codec and its test vectors
 # from faketandem (github.com/jwoglom/faketandem), the Go emulator it follows:
 #   crates/espsim-tandem/src/msgs.rs
-#   crates/espsim-tandem/tests/golden_msgs.rs
-#   crates/espsim-tandem/tests/golden_tandem.rs
+#   crates/espsim-tandem/tests/generated/golden_msgs.rs
+#   crates/espsim-tandem/tests/generated/golden_tandem.rs
 # With -check it generates nothing: it runs the Rust pump against faketandem, live.
 # With -show <session> it prints that session as faketandem answers it.
 # Clones faketandem at the commit below into .cache/faketandem (ignored by

@@ -339,9 +339,7 @@ mod tests {
 
     #[test]
     fn cmac_rfc4493_vectors() {
-        let key: [u8; 16] = hex("2b7e151628aed2a6abf7158809cf4f3c")
-            .try_into()
-            .unwrap();
+        let key: [u8; 16] = hex("2b7e151628aed2a6abf7158809cf4f3c").try_into().unwrap();
         assert_eq!(
             cmac(&key, &[]),
             hex("bb1d6929e95937287fa37d129b756746").as_slice()
@@ -363,9 +361,7 @@ mod tests {
 
     #[test]
     fn ccm_rfc3610_vector() {
-        let key: [u8; 16] = hex("c0c1c2c3c4c5c6c7c8c9cacbcccdcecf")
-            .try_into()
-            .unwrap();
+        let key: [u8; 16] = hex("c0c1c2c3c4c5c6c7c8c9cacbcccdcecf").try_into().unwrap();
         let nonce: [u8; 13] = hex("00000003020100a0a1a2a3a4a5").try_into().unwrap();
         let aad = hex("0001020304050607");
         let pt = hex("08090a0b0c0d0e0f101112131415161718191a1b1c1d1e");
@@ -408,15 +404,9 @@ mod tests {
 
     #[test]
     fn milenage_3gpp_vector() {
-        let k: [u8; 16] = hex("465b5ce8b199b49faa5f0a2ee238a6bc")
-            .try_into()
-            .unwrap();
-        let op: [u8; 16] = hex("cdc202d5123e20f62b6d676ac72cb318")
-            .try_into()
-            .unwrap();
-        let rnd: [u8; 16] = hex("23553cbe9637a89d218ae64dae47bf35")
-            .try_into()
-            .unwrap();
+        let k: [u8; 16] = hex("465b5ce8b199b49faa5f0a2ee238a6bc").try_into().unwrap();
+        let op: [u8; 16] = hex("cdc202d5123e20f62b6d676ac72cb318").try_into().unwrap();
+        let rnd: [u8; 16] = hex("23553cbe9637a89d218ae64dae47bf35").try_into().unwrap();
         let m = milenage(&k, &op, &rnd);
         assert_eq!(m.res, hex("a54211d5e3ba50bf").as_slice());
         assert_eq!(m.ck, hex("b40ba9a3c58b2a05bbf0d987b21bf8cb").as_slice());
@@ -501,7 +491,10 @@ mod tests {
         );
         // Case 6: key > 64 bytes
         assert_eq!(
-            hmac_sha1(&[0xaa; 80], b"Test Using Larger Than Block-Size Key - Hash Key First"),
+            hmac_sha1(
+                &[0xaa; 80],
+                b"Test Using Larger Than Block-Size Key - Hash Key First"
+            ),
             hex("aa4ae5e15272d00e95705637ce8a3b55ed402112").as_slice()
         );
     }
@@ -565,7 +558,10 @@ mod tests {
             client.read_round2(&s_r2).unwrap();
             server.read_round2(&c_r2).unwrap();
 
-            assert_eq!(client.derive_secret().unwrap(), server.derive_secret().unwrap());
+            assert_eq!(
+                client.derive_secret().unwrap(),
+                server.derive_secret().unwrap()
+            );
         }
 
         // Wrong code derives different secret
@@ -585,7 +581,10 @@ mod tests {
         server.write_round2(&mut s_rng, &mut s_r2).unwrap();
         client.read_round2(&s_r2).unwrap();
         server.read_round2(&c_r2).unwrap();
-        assert_ne!(client.derive_secret().unwrap(), server.derive_secret().unwrap());
+        assert_ne!(
+            client.derive_secret().unwrap(),
+            server.derive_secret().unwrap()
+        );
 
         // Tampered R1 is rejected
         let mut bad_r1 = s_r1;
@@ -632,10 +631,25 @@ mod tests {
                 continue;
             }
             use p256::elliptic_curve::sec1::ToEncodedPoint;
-            let g_enc: [u8; 65] = g.to_affine().to_encoded_point(false).as_bytes().try_into().unwrap();
-            let x_enc: [u8; 65] = x.to_affine().to_encoded_point(false).as_bytes().try_into().unwrap();
+            let g_enc: [u8; 65] = g
+                .to_affine()
+                .to_encoded_point(false)
+                .as_bytes()
+                .try_into()
+                .unwrap();
+            let x_enc: [u8; 65] = x
+                .to_affine()
+                .to_encoded_point(false)
+                .as_bytes()
+                .try_into()
+                .unwrap();
             let v_pt = g * v;
-            let v_enc: [u8; 65] = v_pt.to_affine().to_encoded_point(false).as_bytes().try_into().unwrap();
+            let v_enc: [u8; 65] = v_pt
+                .to_affine()
+                .to_encoded_point(false)
+                .as_bytes()
+                .try_into()
+                .unwrap();
             let mut hasher = Sha256::new();
             hasher.update(65u32.to_be_bytes());
             hasher.update(g_enc);

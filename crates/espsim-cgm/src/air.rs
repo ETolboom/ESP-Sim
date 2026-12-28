@@ -21,7 +21,10 @@ use crate::air_adc_table::{
     AIR_ADC_TABLE_LO,
 };
 #[cfg(feature = "air-replay")]
-use crate::air_replay::{air_cal_name, AirReplay, AirReplayExp, AIR_EXP_ABOVE, AIR_EXP_BELOW, AIR_EXP_NUMBER, AIR_EXP_STATE};
+use crate::air_replay::{
+    air_cal_name, AirReplay, AirReplayExp, AIR_EXP_ABOVE, AIR_EXP_BELOW, AIR_EXP_NUMBER,
+    AIR_EXP_STATE,
+};
 
 pub const AIR_SERIAL_LEN: usize = 12;
 pub const AIR_STORE: usize = 144;
@@ -368,12 +371,7 @@ fn random_pin(io: &mut dyn AirIo) -> u32 {
     100_000 + (u32::from_ne_bytes(b) % 900_000)
 }
 
-pub fn air_state_fresh(
-    serial: Option<&str>,
-    pin: u32,
-    now: i64,
-    io: &mut dyn AirIo,
-) -> AirState {
+pub fn air_state_fresh(serial: Option<&str>, pin: u32, now: i64, io: &mut dyn AirIo) -> AirState {
     let mut st = AirState::default();
     if let Some(s) = serial.filter(|s| air_valid_serial(s)) {
         copy_cstr(&mut st.serial, s);
@@ -399,11 +397,7 @@ pub fn air_state_fresh(
     st
 }
 
-pub fn air_auth_frame(
-    key: &[u8; AIR_KEY_LEN],
-    serial: &str,
-    out: &mut [u8; AIR_AUTH_LEN],
-) -> bool {
+pub fn air_auth_frame(key: &[u8; AIR_KEY_LEN], serial: &str, out: &mut [u8; AIR_AUTH_LEN]) -> bool {
     let n = serial.len();
     if !(6..16).contains(&n) {
         return false;
@@ -958,7 +952,9 @@ impl<'a> Air<'a> {
             1
         };
         if self.n_used() >= max_c {
-            io.log("a second central connected while one is in: refused (one connection at a time)");
+            io.log(
+                "a second central connected while one is in: refused (one connection at a time)",
+            );
             return false;
         }
         self.conn[conn] = AirConn {
@@ -1129,7 +1125,11 @@ impl<'a> Air<'a> {
         self.last_bond = b;
         self.last_bond_t = io.now();
         if b >= AirBond::RefuseLimit {
-            io.log(&format!("link {conn} (..{:02X}): {}", id.val[0], air_bond_name(b)));
+            io.log(&format!(
+                "link {conn} (..{:02X}): {}",
+                id.val[0],
+                air_bond_name(b)
+            ));
             if !(self.st.bonded && *id == self.st.peer) {
                 io.forget_bond(id);
             }
@@ -1156,7 +1156,11 @@ impl<'a> Air<'a> {
         }
         self.conn[conn].encrypted = true;
         self.conn[conn].pairing = false;
-        io.log(&format!("link {conn} (..{:02X}): {}", id.val[0], air_bond_name(b)));
+        io.log(&format!(
+            "link {conn} (..{:02X}): {}",
+            id.val[0],
+            air_bond_name(b)
+        ));
         if b == AirBond::Change {
             io.log(&format!(
                 "device changes used: {} of {}",
@@ -1301,12 +1305,17 @@ impl<'a> Air<'a> {
             };
             self.guard(
                 io,
-                format!("{op:02X} {sub:02X} ({desc}) from the central: not a command the sim accepts"),
+                format!(
+                    "{op:02X} {sub:02X} ({desc}) from the central: not a command the sim accepts"
+                ),
             );
         } else {
             self.guard(
                 io,
-                format!("unknown control command {op:02X} {sub:02X} ({} bytes): ignored", p.len()),
+                format!(
+                    "unknown control command {op:02X} {sub:02X} ({} bytes): ignored",
+                    p.len()
+                ),
             );
         }
     }
@@ -1336,9 +1345,7 @@ impl<'a> Air<'a> {
             io.log(&format!("link {c}: C4 01 from {last}: {cnt} records"));
         } else if op == 0xc5 && sub == 0x01 {
             if !self.conn[c].asked {
-                io.log(&format!(
-                    "link {c}: C5 01 before C4 01: nothing to send"
-                ));
+                io.log(&format!("link {c}: C5 01 before C4 01: nothing to send"));
                 return;
             }
             let req = self.conn[c].req_last;
@@ -1351,7 +1358,10 @@ impl<'a> Air<'a> {
         } else {
             self.guard(
                 io,
-                format!("unknown record command {op:02X} {sub:02X} ({} bytes): ignored", p.len()),
+                format!(
+                    "unknown record command {op:02X} {sub:02X} ({} bytes): ignored",
+                    p.len()
+                ),
             );
         }
     }

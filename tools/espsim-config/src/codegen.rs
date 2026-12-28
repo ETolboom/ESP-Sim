@@ -118,9 +118,8 @@ pub fn build_plan(cfg: &SimConfig) -> BuildPlan {
     let build_cmd = format!(
         "{prefix}cd firmware && MCU={mcu} ESP_IDF_SDKCONFIG_DEFAULTS=\"{defaults}\" cargo +esp build --release --target {target} --no-default-features --features {features_csv}"
     );
-    let flash_cmd = format!(
-        "espflash flash --monitor firmware/target/{target}/release/espsim-firmware"
-    );
+    let flash_cmd =
+        format!("espflash flash --monitor firmware/target/{target}/release/espsim-firmware");
     let ota_cmd_template = format!(
         "curl -X POST --data-binary @firmware/target/{target}/release/espsim-firmware.bin http://<board-ip>/ota"
     );

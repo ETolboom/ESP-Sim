@@ -61,7 +61,10 @@ fn main() {
             &out_dir.join(format!("{page}.html.gz")),
         );
     }
-    println!("cargo:rerun-if-changed={}", web_dir.join("favicon.svg").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        web_dir.join("favicon.svg").display()
+    );
 
     println!("cargo:rustc-check-cfg=cfg(air_replay_embedded)");
     println!("cargo:rerun-if-env-changed=AIR_REPLAY_DIR");

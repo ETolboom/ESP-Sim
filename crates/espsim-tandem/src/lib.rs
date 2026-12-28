@@ -17,6 +17,8 @@ pub mod handlers_control;
 pub mod handlers_settings;
 pub mod handlers_status;
 pub mod history;
+// Generated: tools/tandemgen writes it, and CI compares it byte for byte.
+#[rustfmt::skip]
 pub mod msgs;
 pub mod pairing;
 pub mod panel;
@@ -37,7 +39,7 @@ pub use state::{
     td_chr_uuid, td_chr_writable, td_manufacturer_data, td_seconds, td_session_key, TandemIo,
     TandemPump, TandemState, TdAlert, TdBasalCycle, TdCartridge, TdCycleEvent, TdIdpProfile,
     TdIdpSegment, TdIob, TdIobDose, TdJpakeStep, TdNote, TdPairingState, TdRequest, TdWorkflow,
-    TD_ALERTS_MAX, TD_ALARM_OCCLUSION, TD_ALARM_RESUME_PUMP, TD_ALARM_RESUME_PUMP2,
+    TD_ALARM_OCCLUSION, TD_ALARM_RESUME_PUMP, TD_ALARM_RESUME_PUMP2, TD_ALERTS_MAX,
     TD_ALERT_LOW_INSULIN, TD_ALERT_LOW_POWER, TD_BASAL_CYCLE_MS, TD_CYCLE_EVENTS_MAX,
     TD_HISTORY_RECORD, TD_HISTORY_SAVED, TD_HISTORY_STORED, TD_IDP_NAME, TD_IDP_PROFILES_MAX,
     TD_IDP_SEGMENTS_MAX, TD_IOB_BOLUSES_MAX, TD_IOB_DEVIATIONS_MAX, TD_KEY_MAX, TD_SERIAL_MAX,

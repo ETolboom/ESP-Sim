@@ -270,7 +270,8 @@ impl MedtrumLog {
     }
 
     pub fn get(&self, patch_id: u16, seq: u16) -> Option<&MedtrumRec> {
-        if self.newest(patch_id) == 0 || seq < self.first_seq || seq - self.first_seq >= self.count {
+        if self.newest(patch_id) == 0 || seq < self.first_seq || seq - self.first_seq >= self.count
+        {
             return None;
         }
         let cap = usize::from(self.capacity());
@@ -292,13 +293,7 @@ impl MedtrumLog {
         self.ring_mut()[..recs.len()].copy_from_slice(recs);
     }
 
-    pub fn encode_record(
-        &self,
-        sn: [u8; 4],
-        seq: u16,
-        r: &MedtrumRec,
-        out: &mut [u8],
-    ) -> usize {
+    pub fn encode_record(&self, sn: [u8; 4], seq: u16, r: &MedtrumRec, out: &mut [u8]) -> usize {
         let dlen = match r.rec_type {
             RecType::BOLUS => 28,
             RecType::BASAL | RecType::ALARM | RecType::TIME_SYNC => 16,

@@ -3,9 +3,8 @@
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::frame::{
-    td_body_build, td_chunk_for_mtu, td_fragment, td_fragment_count, td_signature_ok,
-    Reassembly, TdMessage, TdReassembly, TD_BODY_MAX, TD_FRAGMENTS_MAX, TD_FRAGMENT_MAX,
-    TD_TRAILER,
+    td_body_build, td_chunk_for_mtu, td_fragment, td_fragment_count, td_signature_ok, Reassembly,
+    TdMessage, TdReassembly, TD_BODY_MAX, TD_FRAGMENTS_MAX, TD_FRAGMENT_MAX, TD_TRAILER,
 };
 use crate::msgs::{
     td_msg_find, ApiVersionResponse, TdChr, TdMsg, TimeSinceResetResponse, TD_MSG_REQUEST,
@@ -37,11 +36,12 @@ fn request_fits(id: TdMsg, len: usize) -> bool {
     if id == TdMsg::ApiVersionRequest {
         return len == 0;
     }
-    let want = usize::from(info.size) + if (info.flags & TD_MSG_SIGNED) != 0 {
-        TD_TRAILER
-    } else {
-        0
-    };
+    let want = usize::from(info.size)
+        + if (info.flags & TD_MSG_SIGNED) != 0 {
+            TD_TRAILER
+        } else {
+            0
+        };
     len == want
 }
 
@@ -229,7 +229,13 @@ impl TandemPump {
         }
     }
 
-    pub fn reply(&mut self, io: &mut dyn TandemIo, rq: &TdRequest<'_>, response: TdMsg, cargo: &[u8]) {
+    pub fn reply(
+        &mut self,
+        io: &mut dyn TandemIo,
+        rq: &TdRequest<'_>,
+        response: TdMsg,
+        cargo: &[u8],
+    ) {
         self.send(io, response, rq.tx_id, cargo);
     }
 
@@ -430,7 +436,14 @@ impl TandemPump {
                 let mut body_copy = [0u8; TD_BODY_MAX];
                 let blen = msg.body.len();
                 body_copy[..blen].copy_from_slice(msg.body);
-                Some((msg.opcode, msg.tx_id, msg.payload_offset, msg.payload_len, body_copy, blen))
+                Some((
+                    msg.opcode,
+                    msg.tx_id,
+                    msg.payload_offset,
+                    msg.payload_len,
+                    body_copy,
+                    blen,
+                ))
             }
             _ => None,
         };

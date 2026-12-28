@@ -359,7 +359,9 @@ mod tests {
 
         // First turn: network name and pump.
         screen_render(&mut a, &info, 0);
-        assert!(lit(&a, 0, 7) > 0 && lit(&a, 9, 16) > 0 && lit(&a, 22, 29) > 0 && lit(&a, 31, 37) > 0);
+        assert!(
+            lit(&a, 0, 7) > 0 && lit(&a, 9, 16) > 0 && lit(&a, 22, 29) > 0 && lit(&a, 31, 37) > 0
+        );
         assert!(px(&a, 0, 19) && !px(&a, 1, 19) && px(&a, 2, 19));
         assert_eq!(lit(&a, 8, 8), 0);
         assert_eq!(lit(&a, 38, 39), 0);

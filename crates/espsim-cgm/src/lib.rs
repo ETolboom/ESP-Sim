@@ -20,10 +20,10 @@ pub mod cgm;
 #[cfg(feature = "person")]
 pub mod person;
 
-pub use cgm::*;
 #[cfg(feature = "air")]
 pub use air::*;
 #[cfg(feature = "air-replay")]
 pub use air_replay::*;
+pub use cgm::*;
 #[cfg(feature = "person")]
 pub use person::{cgm_food_name, N_FOODS};

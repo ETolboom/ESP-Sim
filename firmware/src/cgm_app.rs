@@ -8,16 +8,16 @@ mod inner {
     use std::thread;
     use std::time::Duration;
 
+    #[cfg(feature = "cgm-air")]
+    use espsim_cgm::{
+        air_state_fresh, air_valid_serial, Air, AirBond, AirChr, AirIo, AirPeer, AirState,
+        AIR_ACCEPT_START, AIR_ACCEPT_TIME, AIR_CONNS, AIR_KEY_LEN, AIR_STORE,
+    };
     use espsim_cgm::{
         cgm_current_state, cgm_valid_g6_id, Cgm, CgmBattery, CgmChr, CgmInsulin, CgmIo, CgmKind,
         CgmPattern, CgmReading, CgmState, CGM_STATE_G6_SESSION_FAILURE, CGM_STATE_G7_EXPIRED,
         CGM_STATE_G7_FAILED, CGM_STATE_G7_SESSION_ENDED, CGM_STATE_G7_TEMPORARY_ISSUE,
         CGM_STATE_OK, CGM_STATE_STOPPED, CGM_STATE_VERSION, CGM_STATE_WARMUP,
-    };
-    #[cfg(feature = "cgm-air")]
-    use espsim_cgm::{
-        air_state_fresh, air_valid_serial, Air, AirBond, AirChr, AirIo, AirPeer, AirState,
-        AIR_ACCEPT_START, AIR_ACCEPT_TIME, AIR_CONNS, AIR_KEY_LEN, AIR_STORE,
     };
     use espsim_core::screen::SimStatus;
 
@@ -264,18 +264,14 @@ mod inner {
     #[inline(never)]
     fn init_air(kind: u8, signal_loss: bool) -> Box<Air<'static>> {
         let mut aio = EspAirIo;
-        let air_st = load_air()
-            .unwrap_or_else(|| air_state_fresh(None, 0, json_util::now_s(), &mut aio));
+        let air_st =
+            load_air().unwrap_or_else(|| air_state_fresh(None, 0, json_util::now_s(), &mut aio));
         let mut air = Box::new(Air::new(air_st, kind == CgmKind::Air as u8));
         #[cfg(air_replay_embedded)]
         {
             if let Some(replay) = espsim_cgm::AirReplay::open(AIR_REPLAY_BYTES) {
-                let leaked: &'static espsim_cgm::AirReplay<'static> =
-                    Box::leak(Box::new(replay));
-                log::info!(
-                    "cgm: CareSens Air replay loaded ({} records)",
-                    leaked.count
-                );
+                let leaked: &'static espsim_cgm::AirReplay<'static> = Box::leak(Box::new(replay));
+                log::info!("cgm: CareSens Air replay loaded ({} records)", leaked.count);
                 air.set_replay_data(&mut aio, Some(leaked));
             } else {
                 log::error!("cgm: embedded air-replay.bin invalid; staying synthetic");
@@ -550,7 +546,8 @@ mod inner {
                     b.air.set_pin(&mut aio, pin as u32);
                 }
                 "airRules" => {
-                    let dc = json_util::j_i64(&v, "deviceChanges").ok_or("deviceChanges is 0..20")?;
+                    let dc =
+                        json_util::j_i64(&v, "deviceChanges").ok_or("deviceChanges is 0..20")?;
                     let mc = json_util::j_i64(&v, "maxConns").ok_or("maxConns is 1 or 2")?;
                     if !(0..=20).contains(&dc) || (mc != 1 && mc != 2) {
                         return Err("invalid airRules");
@@ -581,7 +578,8 @@ mod inner {
                         0
                     };
                     let push_held = json_util::j_bool(&v, "pushHeld").unwrap_or(false);
-                    b.air.set_behaviour(&mut aio, sw as u8, accept, push_held, hr);
+                    b.air
+                        .set_behaviour(&mut aio, sw as u8, accept, push_held, hr);
                 }
                 "airSwitches" => {
                     b.air.set_switches(
@@ -650,7 +648,9 @@ mod inner {
                             if kind_n == 6 {
                                 if let Some(s) = id {
                                     if !cgm_valid_g6_id(s) {
-                                        return Err("a G6 transmitter id is 6 capital letters and digits");
+                                        return Err(
+                                            "a G6 transmitter id is 6 capital letters and digits",
+                                        );
                                     }
                                 }
                             }

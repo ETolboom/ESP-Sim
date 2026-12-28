@@ -77,7 +77,12 @@ fn get_hdr(req: *mut sys::httpd_req_t, name: &str) -> Option<String> {
     let cname = CString::new(name).ok()?;
     let mut buf = [0u8; 64];
     let err = unsafe {
-        sys::httpd_req_get_hdr_value_str(req, cname.as_ptr(), buf.as_mut_ptr() as *mut c_char, buf.len())
+        sys::httpd_req_get_hdr_value_str(
+            req,
+            cname.as_ptr(),
+            buf.as_mut_ptr() as *mut c_char,
+            buf.len(),
+        )
     };
     if err != sys::ESP_OK {
         return None;
@@ -165,7 +170,12 @@ fn setup_cookie_done(req: *mut sys::httpd_req_t) -> bool {
     let mut val = [0u8; 8];
     let mut len = val.len();
     let err = unsafe {
-        sys::httpd_req_get_cookie_val(req, c"setup".as_ptr(), val.as_mut_ptr() as *mut c_char, &mut len)
+        sys::httpd_req_get_cookie_val(
+            req,
+            c"setup".as_ptr(),
+            val.as_mut_ptr() as *mut c_char,
+            &mut len,
+        )
     };
     err == sys::ESP_OK && val.starts_with(b"done")
 }
@@ -178,9 +188,8 @@ fn read_body(req: *mut sys::httpd_req_t, max: usize) -> Option<String> {
     let mut buf = vec![0u8; clen];
     let mut got = 0usize;
     while got < clen {
-        let r = unsafe {
-            sys::httpd_req_recv(req, buf[got..].as_mut_ptr() as *mut c_char, clen - got)
-        };
+        let r =
+            unsafe { sys::httpd_req_recv(req, buf[got..].as_mut_ptr() as *mut c_char, clen - got) };
         if r <= 0 {
             return None;
         }
@@ -192,7 +201,8 @@ fn read_body(req: *mut sys::httpd_req_t, max: usize) -> Option<String> {
 fn parse_query(req: *mut sys::httpd_req_t) -> RouteQuery {
     let mut out = RouteQuery::default();
     let mut q = [0u8; 64];
-    let err = unsafe { sys::httpd_req_get_url_query_str(req, q.as_mut_ptr() as *mut c_char, q.len()) };
+    let err =
+        unsafe { sys::httpd_req_get_url_query_str(req, q.as_mut_ptr() as *mut c_char, q.len()) };
     if err != sys::ESP_OK {
         return out;
     }
@@ -506,11 +516,36 @@ pub fn start() {
     reg(server, c"/patch/log", get, Some(route_dispatch_handler));
     reg(server, c"/tandem", get, Some(route_dispatch_handler));
     reg(server, c"/tandem", post, Some(route_dispatch_handler));
-    reg(server, c"/settings/status", get, Some(route_dispatch_handler));
-    reg(server, c"/settings/wifi", post, Some(route_dispatch_handler));
-    reg(server, c"/settings/forget", post, Some(route_dispatch_handler));
-    reg(server, c"/settings/reboot", post, Some(route_dispatch_handler));
-    reg(server, c"/settings/pump", post, Some(route_dispatch_handler));
+    reg(
+        server,
+        c"/settings/status",
+        get,
+        Some(route_dispatch_handler),
+    );
+    reg(
+        server,
+        c"/settings/wifi",
+        post,
+        Some(route_dispatch_handler),
+    );
+    reg(
+        server,
+        c"/settings/forget",
+        post,
+        Some(route_dispatch_handler),
+    );
+    reg(
+        server,
+        c"/settings/reboot",
+        post,
+        Some(route_dispatch_handler),
+    );
+    reg(
+        server,
+        c"/settings/pump",
+        post,
+        Some(route_dispatch_handler),
+    );
     reg(server, c"/wifi", post, Some(route_dispatch_handler));
     reg(server, c"/tz", get, Some(route_dispatch_handler));
     reg(server, c"/tz", post, Some(route_dispatch_handler));
@@ -523,7 +558,12 @@ pub fn start() {
     // Captive portal setup & catch-all (wildcard MUST be registered last!)
     reg(server, c"/setup", get, Some(get_setup_handler));
     reg(server, c"/setup/wifi", post, Some(post_setup_wifi_handler));
-    reg(server, c"/setup/dismiss", post, Some(post_setup_dismiss_handler));
+    reg(
+        server,
+        c"/setup/dismiss",
+        post,
+        Some(post_setup_dismiss_handler),
+    );
     reg(server, c"/*", any, Some(portal_catch_all_handler));
 
     log::info!("http: server listening on port 80");

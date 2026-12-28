@@ -172,86 +172,392 @@ mod tests {
 
     #[test]
     fn apple_probes() {
-        want(PortalAction::ProbeAppleHtml, Some("/hotspot-detect.html"), Some("GET"), false, false);
-        want(PortalAction::ProbeAppleHtml, Some("/hotspot-detect.html?x=1"), Some("GET"), false, false);
-        want(PortalAction::ProbeAppleSuccess, Some("/hotspot-detect.html"), Some("GET"), true, false);
-        want(PortalAction::ProbeAppleSuccess, Some("/hotspot-detect.html"), Some("GET"), false, true);
-        want(PortalAction::ProbeAppleSuccess, Some("/hotspot-detect.html"), Some("GET"), true, true);
+        want(
+            PortalAction::ProbeAppleHtml,
+            Some("/hotspot-detect.html"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAppleHtml,
+            Some("/hotspot-detect.html?x=1"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAppleSuccess,
+            Some("/hotspot-detect.html"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ProbeAppleSuccess,
+            Some("/hotspot-detect.html"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ProbeAppleSuccess,
+            Some("/hotspot-detect.html"),
+            Some("GET"),
+            true,
+            true,
+        );
 
-        want(PortalAction::ProbeAppleSuccess, Some("/library/test/success.html"), Some("GET"), false, false);
-        want(PortalAction::ProbeAppleSuccess, Some("/library/test/success.html?cache=1"), Some("GET"), true, false);
+        want(
+            PortalAction::ProbeAppleSuccess,
+            Some("/library/test/success.html"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAppleSuccess,
+            Some("/library/test/success.html?cache=1"),
+            Some("GET"),
+            true,
+            false,
+        );
     }
 
     #[test]
     fn android_probes() {
-        want(PortalAction::ProbeAndroidRedirect, Some("/generate_204"), Some("GET"), false, false);
-        want(PortalAction::ProbeAndroidRedirect, Some("/gen_204"), Some("GET"), false, false);
-        want(PortalAction::ProbeAndroid204, Some("/generate_204"), Some("GET"), true, false);
-        want(PortalAction::ProbeAndroid204, Some("/generate_204"), Some("GET"), false, true);
-        want(PortalAction::ProbeAndroid204, Some("/generate_204?ts=42"), Some("GET"), true, false);
+        want(
+            PortalAction::ProbeAndroidRedirect,
+            Some("/generate_204"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAndroidRedirect,
+            Some("/gen_204"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAndroid204,
+            Some("/generate_204"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ProbeAndroid204,
+            Some("/generate_204"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ProbeAndroid204,
+            Some("/generate_204?ts=42"),
+            Some("GET"),
+            true,
+            false,
+        );
     }
 
     #[test]
     fn windows_probes() {
-        want(PortalAction::ProbeWindowsRedirect, Some("/connecttest.txt"), Some("GET"), false, false);
-        want(PortalAction::ProbeWindowsRedirect, Some("/ncsi.txt"), Some("GET"), false, false);
-        want(PortalAction::ProbeConnectTest, Some("/connecttest.txt"), Some("GET"), true, false);
-        want(PortalAction::ProbeConnectTest, Some("/connecttest.txt"), Some("GET"), false, true);
-        want(PortalAction::ProbeNcsi, Some("/ncsi.txt"), Some("GET"), true, false);
-        want(PortalAction::ProbeNcsi, Some("/ncsi.txt"), Some("GET"), false, true);
+        want(
+            PortalAction::ProbeWindowsRedirect,
+            Some("/connecttest.txt"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeWindowsRedirect,
+            Some("/ncsi.txt"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeConnectTest,
+            Some("/connecttest.txt"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ProbeConnectTest,
+            Some("/connecttest.txt"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ProbeNcsi,
+            Some("/ncsi.txt"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ProbeNcsi,
+            Some("/ncsi.txt"),
+            Some("GET"),
+            false,
+            true,
+        );
 
-        want(PortalAction::ProbeFwlink, Some("/fwlink/"), Some("GET"), false, false);
-        want(PortalAction::ProbeFwlink, Some("/fwlink/?LinkId=123456"), Some("GET"), false, false);
-        want(PortalAction::ServeApp, Some("/fwlink/?LinkId=123456"), Some("GET"), true, false);
-        want(PortalAction::ServeApp, Some("/fwlink/?LinkId=123456"), Some("GET"), false, true);
-        want(PortalAction::ServeApp, Some("/fwlinker"), Some("GET"), false, false);
+        want(
+            PortalAction::ProbeFwlink,
+            Some("/fwlink/"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeFwlink,
+            Some("/fwlink/?LinkId=123456"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/fwlink/?LinkId=123456"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/fwlink/?LinkId=123456"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/fwlinker"),
+            Some("GET"),
+            false,
+            false,
+        );
     }
 
     #[test]
     fn root_and_cookie() {
-        want(PortalAction::RedirectSetup, Some("/"), Some("GET"), false, false);
-        want(PortalAction::RedirectSetup, Some("/?from=qr"), Some("GET"), false, false);
+        want(
+            PortalAction::RedirectSetup,
+            Some("/"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::RedirectSetup,
+            Some("/?from=qr"),
+            Some("GET"),
+            false,
+            false,
+        );
         want(PortalAction::ServeApp, Some("/"), Some("GET"), false, true);
         want(PortalAction::ServeApp, Some("/"), Some("GET"), true, false);
         want(PortalAction::ServeApp, Some("/"), Some("GET"), true, true);
-        want(PortalAction::ServeApp, Some("/"), Some("POST"), false, false);
+        want(
+            PortalAction::ServeApp,
+            Some("/"),
+            Some("POST"),
+            false,
+            false,
+        );
     }
 
     #[test]
     fn setup_sheet() {
-        want(PortalAction::ServeSetup, Some("/setup"), Some("GET"), false, false);
-        want(PortalAction::ServeSetup, Some("/setup"), Some("GET"), false, true);
-        want(PortalAction::ServeSetup, Some("/setup"), Some("GET"), true, false);
-        want(PortalAction::ServeSetup, Some("/setup?x=1"), Some("GET"), false, false);
+        want(
+            PortalAction::ServeSetup,
+            Some("/setup"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeSetup,
+            Some("/setup"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ServeSetup,
+            Some("/setup"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ServeSetup,
+            Some("/setup?x=1"),
+            Some("GET"),
+            false,
+            false,
+        );
 
-        want(PortalAction::ServeApp, Some("/setup"), Some("HEAD"), false, false);
-        want(PortalAction::ServeApp, Some("/setup"), Some("POST"), false, false);
-        want(PortalAction::ServeApp, Some("/setup"), Some("POST"), false, true);
-        want(PortalAction::ServeApp, Some("/setup/wifi"), Some("POST"), false, false);
-        want(PortalAction::ServeApp, Some("/setup/wifi"), Some("POST"), false, true);
-        want(PortalAction::ServeApp, Some("/setup/dismiss"), Some("POST"), false, false);
+        want(
+            PortalAction::ServeApp,
+            Some("/setup"),
+            Some("HEAD"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/setup"),
+            Some("POST"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/setup"),
+            Some("POST"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/setup/wifi"),
+            Some("POST"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/setup/wifi"),
+            Some("POST"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/setup/dismiss"),
+            Some("POST"),
+            false,
+            false,
+        );
     }
 
     #[test]
     fn app_and_methods() {
-        want(PortalAction::ServeApp, Some("/g7"), Some("GET"), false, false);
-        want(PortalAction::ServeApp, Some("/pod"), Some("GET"), false, true);
-        want(PortalAction::ServeApp, Some("/settings"), Some("GET"), true, false);
-        want(PortalAction::ServeApp, Some("/status"), Some("GET"), false, false);
-        want(PortalAction::ServeApp, Some("/new"), Some("POST"), false, false);
-        want(PortalAction::ServeApp, Some("/glucose"), Some("POST"), true, true);
+        want(
+            PortalAction::ServeApp,
+            Some("/g7"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/pod"),
+            Some("GET"),
+            false,
+            true,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/settings"),
+            Some("GET"),
+            true,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/status"),
+            Some("GET"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/new"),
+            Some("POST"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/glucose"),
+            Some("POST"),
+            true,
+            true,
+        );
         want(PortalAction::ServeApp, Some(""), Some("GET"), false, false);
 
-        want(PortalAction::ServeApp, Some("/generate_204"), Some("POST"), false, false);
-        want(PortalAction::ServeApp, Some("/hotspot-detect.html"), Some("POST"), false, false);
-        want(PortalAction::ServeApp, Some("/library/test/success.html"), Some("HEAD"), false, false);
-        want(PortalAction::ServeApp, Some("/"), Some("HEAD"), false, false);
-        want(PortalAction::ServeApp, Some("/connecttest.txt"), Some("HEAD"), false, false);
-        want(PortalAction::ServeApp, Some("/ncsi.txt"), Some("HEAD"), false, false);
-        want(PortalAction::ServeApp, Some("/fwlink/"), Some("HEAD"), false, false);
+        want(
+            PortalAction::ServeApp,
+            Some("/generate_204"),
+            Some("POST"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/hotspot-detect.html"),
+            Some("POST"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/library/test/success.html"),
+            Some("HEAD"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/"),
+            Some("HEAD"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/connecttest.txt"),
+            Some("HEAD"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/ncsi.txt"),
+            Some("HEAD"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ServeApp,
+            Some("/fwlink/"),
+            Some("HEAD"),
+            false,
+            false,
+        );
 
-        want(PortalAction::ProbeAppleHtml, Some("/hotspot-detect.html"), Some("get"), false, false);
-        want(PortalAction::ProbeAndroidRedirect, Some("/generate_204"), Some("get"), false, false);
+        want(
+            PortalAction::ProbeAppleHtml,
+            Some("/hotspot-detect.html"),
+            Some("get"),
+            false,
+            false,
+        );
+        want(
+            PortalAction::ProbeAndroidRedirect,
+            Some("/generate_204"),
+            Some("get"),
+            false,
+            false,
+        );
     }
 
     #[test]

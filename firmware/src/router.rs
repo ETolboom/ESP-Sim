@@ -28,14 +28,8 @@ pub fn boot_pump() -> u8 {
 #[derive(Debug)]
 pub enum RouteResponse {
     Json(String),
-    Text {
-        body: String,
-        next_log: Option<u32>,
-    },
-    Error {
-        status: u16,
-        message: String,
-    },
+    Text { body: String, next_log: Option<u32> },
+    Error { status: u16, message: String },
 }
 
 #[derive(Debug, Default)]
@@ -85,7 +79,8 @@ fn handle_pump_select(body: &str) -> RouteResponse {
                 return err(400, msg);
             }
         }
-        PUMP_POD => {
+        PUMP_POD =>
+        {
             #[cfg(feature = "pump-dash")]
             if let Some(pt) = json_util::j_i64(&v, "podType") {
                 if pt == 0 || pt == 1 {
@@ -195,7 +190,8 @@ fn valid_posix_tz(tz: &str) -> bool {
     !tz.is_empty()
         && tz.len() < 64
         && tz.bytes().all(|b| {
-            b.is_ascii_alphanumeric() || matches!(b, b',' | b'.' | b'/' | b':' | b'+' | b'-' | b'<' | b'>')
+            b.is_ascii_alphanumeric()
+                || matches!(b, b',' | b'.' | b'/' | b':' | b'+' | b'-' | b'<' | b'>')
         })
 }
 

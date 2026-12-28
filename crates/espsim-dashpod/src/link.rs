@@ -93,11 +93,7 @@ pub fn dash_link_read_cmd(
     wait_packet(io, on_conn, DashEvType::Cmd, timeout_ms)
 }
 
-fn expect_cmd(
-    io: &mut dyn DashIo,
-    on_conn: &mut dyn FnMut(bool),
-    want: u8,
-) -> DashLinkStatus {
+fn expect_cmd(io: &mut dyn DashIo, on_conn: &mut dyn FnMut(bool), want: u8) -> DashLinkStatus {
     let (r, pkt) = wait_packet(io, on_conn, DashEvType::Cmd, PACKET_WAIT_MS);
     if r != DashLinkStatus::Ok {
         return if r == DashLinkStatus::Timeout {
