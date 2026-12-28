@@ -22,11 +22,13 @@ jobs:
             mcu: esp32s3
             target: xtensa-esp32s3-espidf
             partitions: partitions.csv
+            flash: 8mb
             features: ""
           - chip: ESP32-C3
             mcu: esp32c3
             target: riscv32imc-esp-espidf
             partitions: partitions_4mb.csv
+            flash: 4mb
             # The README's set for a 4 MB ESP32-C3.
             features: >-
               --no-default-features
@@ -60,7 +62,7 @@ jobs:
       - name: Application image
         working-directory: firmware
         run: |
-          espflash save-image --chip ${{ matrix.mcu }} --partition-table ${{ matrix.partitions }} \
+          espflash save-image --chip ${{ matrix.mcu }} --flash-size ${{ matrix.flash }} --partition-table ${{ matrix.partitions }} \
             target/${{ matrix.target }}/release/espsim-firmware espsim-${{ matrix.mcu }}.bin
       - uses: actions/upload-artifact@v4
         with:
