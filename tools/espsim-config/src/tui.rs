@@ -200,9 +200,9 @@ impl App {
                 rows.push(Row::Header("CGMs"));
                 rows.push(Row::Item(ItemKind::Field(Field::Dexcom)));
                 rows.push(Row::Item(ItemKind::Field(Field::CaresensAir)));
-                if self.cfg.cgms.any() || self.cfg.cgms.virtual_person {
-                    rows.push(Row::Item(ItemKind::Field(Field::VirtualPerson)));
-                }
+
+                rows.push(Row::Header("Glucose Simulators"));
+                rows.push(Row::Item(ItemKind::Field(Field::VirtualPerson)));
 
                 rows.push(Row::Header("Features"));
                 rows.push(Row::Item(ItemKind::Field(Field::Display)));
@@ -467,9 +467,6 @@ impl App {
                 }
                 Field::Dexcom => {
                     self.cfg.cgms.dexcom = !self.cfg.cgms.dexcom;
-                    if !self.cfg.cgms.any() {
-                        self.cfg.cgms.virtual_person = false;
-                    }
                     self.dirty = true;
                 }
                 Field::VirtualPerson => {
@@ -480,9 +477,6 @@ impl App {
                     self.cfg.cgms.caresens_air = !self.cfg.cgms.caresens_air;
                     if !self.cfg.cgms.caresens_air {
                         self.cfg.cgms.air_replay_path = None;
-                    }
-                    if !self.cfg.cgms.any() {
-                        self.cfg.cgms.virtual_person = false;
                     }
                     self.dirty = true;
                 }
@@ -707,6 +701,11 @@ fn draw(frame: &mut Frame, app: &App) {
                         if let Some((_, true)) = app.configurable_submenu(field) {
                             spans.push(Span::styled(
                                 " [e] Configure",
+                                Style::default().fg(Color::DarkGray),
+                            ));
+                        } else if field == Field::VirtualPerson && !app.cfg.cgms.any() {
+                            spans.push(Span::styled(
+                                " (requires a CGM)",
                                 Style::default().fg(Color::DarkGray),
                             ));
                         }
@@ -949,6 +948,10 @@ mod tests {
             (Row::Header("Target Board"), Row::Item(ItemKind::Field(Field::Chip))),
             (Row::Header("Pumps"), Row::Item(ItemKind::Field(Field::Dash))),
             (Row::Header("CGMs"), Row::Item(ItemKind::Field(Field::Dexcom))),
+            (
+                Row::Header("Glucose Simulators"),
+                Row::Item(ItemKind::Field(Field::VirtualPerson)),
+            ),
             (Row::Header("Features"), Row::Item(ItemKind::Field(Field::Display))),
             (
                 Row::Header("Board Settings"),
@@ -995,7 +998,7 @@ mod tests {
     }
 
     #[test]
-    fn disabling_cgms_clears_virtual_person_and_air_replay() {
+    fn disabling_cgms_keeps_glucose_simulators_visible_and_clears_air_replay() {
         let mut app = test_app(SimConfig::preset_all_s3());
         app.cfg.cgms.air_replay_path = Some(PathBuf::from("capture.bin"));
 
@@ -1003,14 +1006,15 @@ mod tests {
         app.activate();
         assert!(!app.cfg.cgms.caresens_air);
         assert!(app.cfg.cgms.air_replay_path.is_none());
-        assert!(app.cfg.cgms.virtual_person); // Dexcom is still enabled.
+        assert!(app.cfg.cgms.virtual_person);
 
         select_item(&mut app, ItemKind::Field(Field::Dexcom));
         app.activate();
         assert!(!app.cfg.cgms.dexcom);
-        assert!(!app.cfg.cgms.virtual_person);
+        assert!(app.cfg.cgms.virtual_person);
+        assert!(app.rows_for_screen().contains(&Row::Header("Glucose Simulators")));
         assert!(
-            !app.selectable_items()
+            app.selectable_items()
                 .contains(&ItemKind::Field(Field::VirtualPerson))
         );
     }
