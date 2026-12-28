@@ -3,7 +3,7 @@
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
@@ -22,7 +22,44 @@ use crate::budget::{self, BudgetStatus};
 use crate::codegen;
 use crate::config::SimConfig;
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Main,
+    ConfigureTandem,
+    ConfigureMedtrum,
+    ConfigureCaresensAir,
+    ConfigureDisplay,
+    WifiSettings,
+    SystemSettings,
+}
+
+impl Screen {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Main => "Configuration",
+            Self::ConfigureTandem => "Configuration > Configure Tandem",
+            Self::ConfigureMedtrum => "Configuration > Configure Medtrum",
+            Self::ConfigureCaresensAir => "Configuration > Configure CareSens Air",
+            Self::ConfigureDisplay => "Configuration > Configure OLED Display",
+            Self::WifiSettings => "Configuration > Board Settings > Wi-Fi Settings",
+            Self::SystemSettings => "Configuration > Board Settings > System Settings",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Main => "Configuration",
+            Self::ConfigureTandem => "Configure Tandem",
+            Self::ConfigureMedtrum => "Configure Medtrum",
+            Self::ConfigureCaresensAir => "Configure CareSens Air",
+            Self::ConfigureDisplay => "Configure OLED Display",
+            Self::WifiSettings => "Wi-Fi Settings",
+            Self::SystemSettings => "System Settings",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
     Chip,
     Dash,
@@ -40,38 +77,90 @@ enum Field {
     LogKb,
     TandemHistory,
     MedtrumModel,
+    AirReplayPath,
     Tz,
     ApSsidPrefix,
     ApPassword,
     WifiTimeout,
 }
 
-const FIELDS: &[(Option<&str>, Field, &str)] = &[
-    (Some("Target Board"), Field::Chip, "Chip"),
-    (Some("Pumps"), Field::Dash, "Omnipod DASH"),
-    (None, Field::Omnipod5, "Omnipod 5"),
-    (None, Field::Ypsopump, "YpsoPump"),
-    (None, Field::Medtrum, "Medtrum Nano"),
-    (None, Field::Tandem, "Tandem Mobi"),
-    (Some("CGMs"), Field::Dexcom, "Dexcom G6/G7"),
-    (None, Field::VirtualPerson, "Virtual person glucose"),
-    (None, Field::CaresensAir, "CareSens Air"),
-    (Some("Features"), Field::Display, "SSD1306 72x40 OLED"),
-    (None, Field::UsbControl, "USB JSON-Lines bridge"),
-    (Some("Board Settings"), Field::DisplaySda, "OLED SDA GPIO"),
-    (None, Field::DisplayScl, "OLED SCL GPIO"),
-    (None, Field::LogKb, "Log ring (KB)"),
-    (None, Field::TandemHistory, "Tandem history records"),
-    (None, Field::MedtrumModel, "Default Medtrum model"),
-    (None, Field::Tz, "POSIX TZ"),
-    (None, Field::ApSsidPrefix, "AP SSID prefix"),
-    (None, Field::ApPassword, "AP password"),
-    (None, Field::WifiTimeout, "Wi-Fi join timeout (s)"),
-];
+impl Field {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Chip => "Chip",
+            Self::Dash => "Omnipod DASH",
+            Self::Omnipod5 => "Omnipod 5",
+            Self::Ypsopump => "YpsoPump",
+            Self::Medtrum => "Medtrum Nano",
+            Self::Tandem => "Tandem Mobi",
+            Self::Dexcom => "Dexcom G6/G7",
+            Self::VirtualPerson => "Virtual person glucose",
+            Self::CaresensAir => "CareSens Air",
+            Self::Display => "SSD1306 72x40 OLED",
+            Self::UsbControl => "USB JSON-Lines bridge",
+            Self::DisplaySda => "OLED SDA GPIO",
+            Self::DisplayScl => "OLED SCL GPIO",
+            Self::LogKb => "Log ring (KB)",
+            Self::TandemHistory => "Tandem history records",
+            Self::MedtrumModel => "Default Medtrum model",
+            Self::AirReplayPath => "Air replay path",
+            Self::Tz => "POSIX TZ",
+            Self::ApSsidPrefix => "AP SSID prefix",
+            Self::ApPassword => "AP password",
+            Self::WifiTimeout => "Wi-Fi join timeout (s)",
+        }
+    }
+
+    fn is_checkbox(self) -> bool {
+        matches!(
+            self,
+            Self::Dash
+                | Self::Omnipod5
+                | Self::Ypsopump
+                | Self::Medtrum
+                | Self::Tandem
+                | Self::Dexcom
+                | Self::VirtualPerson
+                | Self::CaresensAir
+                | Self::Display
+                | Self::UsbControl
+        )
+    }
+
+    fn is_editable(self) -> bool {
+        matches!(
+            self,
+            Self::DisplaySda
+                | Self::DisplayScl
+                | Self::LogKb
+                | Self::TandemHistory
+                | Self::AirReplayPath
+                | Self::Tz
+                | Self::ApSsidPrefix
+                | Self::ApPassword
+                | Self::WifiTimeout
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ItemKind {
+    Field(Field),
+    Submenu(Screen),
+    Back,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Row {
+    Header(&'static str),
+    Item(ItemKind),
+}
 
 struct App {
     cfg: SimConfig,
-    path: std::path::PathBuf,
+    path: PathBuf,
+    screen: Screen,
+    nav_stack: Vec<(Screen, usize)>,
     selected: usize,
     preset_idx: usize,
     editing: Option<String>,
@@ -84,6 +173,8 @@ impl App {
         Self {
             cfg,
             path: path.to_path_buf(),
+            screen: Screen::Main,
+            nav_stack: Vec::new(),
             selected: 0,
             preset_idx: 0,
             editing: None,
@@ -92,8 +183,151 @@ impl App {
         }
     }
 
-    fn current_field(&self) -> Field {
-        FIELDS[self.selected].1
+    fn rows_for_screen(&self) -> Vec<Row> {
+        let mut rows = Vec::new();
+        match self.screen {
+            Screen::Main => {
+                rows.push(Row::Header("Target Board"));
+                rows.push(Row::Item(ItemKind::Field(Field::Chip)));
+
+                rows.push(Row::Header("Pumps"));
+                rows.push(Row::Item(ItemKind::Field(Field::Dash)));
+                rows.push(Row::Item(ItemKind::Field(Field::Omnipod5)));
+                rows.push(Row::Item(ItemKind::Field(Field::Ypsopump)));
+                rows.push(Row::Item(ItemKind::Field(Field::Medtrum)));
+                rows.push(Row::Item(ItemKind::Field(Field::Tandem)));
+
+                rows.push(Row::Header("CGMs"));
+                rows.push(Row::Item(ItemKind::Field(Field::Dexcom)));
+                rows.push(Row::Item(ItemKind::Field(Field::CaresensAir)));
+                if self.cfg.cgms.any() || self.cfg.cgms.virtual_person {
+                    rows.push(Row::Item(ItemKind::Field(Field::VirtualPerson)));
+                }
+
+                rows.push(Row::Header("Features"));
+                rows.push(Row::Item(ItemKind::Field(Field::Display)));
+                rows.push(Row::Item(ItemKind::Field(Field::UsbControl)));
+
+                let has_device_settings = self.cfg.pumps.medtrum
+                    || self.cfg.pumps.tandem
+                    || self.cfg.cgms.caresens_air
+                    || self.cfg.features.display;
+                if has_device_settings {
+                    rows.push(Row::Header("Device Settings"));
+                    if self.cfg.pumps.medtrum {
+                        rows.push(Row::Item(ItemKind::Submenu(Screen::ConfigureMedtrum)));
+                    }
+                    if self.cfg.pumps.tandem {
+                        rows.push(Row::Item(ItemKind::Submenu(Screen::ConfigureTandem)));
+                    }
+                    if self.cfg.cgms.caresens_air {
+                        rows.push(Row::Item(ItemKind::Submenu(Screen::ConfigureCaresensAir)));
+                    }
+                    if self.cfg.features.display {
+                        rows.push(Row::Item(ItemKind::Submenu(Screen::ConfigureDisplay)));
+                    }
+                }
+
+                rows.push(Row::Header("Board Settings"));
+                rows.push(Row::Item(ItemKind::Submenu(Screen::WifiSettings)));
+                rows.push(Row::Item(ItemKind::Submenu(Screen::SystemSettings)));
+            }
+            Screen::ConfigureTandem => {
+                rows.push(Row::Header("Tandem Mobi"));
+                rows.push(Row::Item(ItemKind::Field(Field::TandemHistory)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+            Screen::ConfigureMedtrum => {
+                rows.push(Row::Header("Medtrum Nano"));
+                rows.push(Row::Item(ItemKind::Field(Field::MedtrumModel)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+            Screen::ConfigureCaresensAir => {
+                rows.push(Row::Header("CareSens Air"));
+                rows.push(Row::Item(ItemKind::Field(Field::AirReplayPath)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+            Screen::ConfigureDisplay => {
+                rows.push(Row::Header("SSD1306 72x40 OLED"));
+                rows.push(Row::Item(ItemKind::Field(Field::DisplaySda)));
+                rows.push(Row::Item(ItemKind::Field(Field::DisplayScl)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+            Screen::WifiSettings => {
+                rows.push(Row::Header("Wi-Fi Settings"));
+                rows.push(Row::Item(ItemKind::Field(Field::ApSsidPrefix)));
+                rows.push(Row::Item(ItemKind::Field(Field::ApPassword)));
+                rows.push(Row::Item(ItemKind::Field(Field::WifiTimeout)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+            Screen::SystemSettings => {
+                rows.push(Row::Header("System Settings"));
+                rows.push(Row::Item(ItemKind::Field(Field::LogKb)));
+                rows.push(Row::Item(ItemKind::Field(Field::Tz)));
+                rows.push(Row::Item(ItemKind::Back));
+            }
+        }
+        rows
+    }
+
+    fn selectable_items(&self) -> Vec<ItemKind> {
+        self.rows_for_screen()
+            .into_iter()
+            .filter_map(|row| match row {
+                Row::Item(item) => Some(item),
+                Row::Header(_) => None,
+            })
+            .collect()
+    }
+
+    fn clamp_selected(&mut self) {
+        let count = self.selectable_items().len();
+        if count == 0 {
+            self.selected = 0;
+        } else if self.selected >= count {
+            self.selected = count - 1;
+        }
+    }
+
+    fn current_item(&self) -> Option<ItemKind> {
+        self.selectable_items().get(self.selected).copied()
+    }
+
+    fn enter_screen(&mut self, next: Screen) {
+        self.nav_stack.push((self.screen, self.selected));
+        self.screen = next;
+        self.selected = 0;
+    }
+
+    fn go_back(&mut self) -> bool {
+        if let Some((prev_screen, prev_selected)) = self.nav_stack.pop() {
+            self.screen = prev_screen;
+            self.selected = prev_selected;
+            self.clamp_selected();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn move_up(&mut self) {
+        let count = self.selectable_items().len();
+        if count == 0 {
+            return;
+        }
+        if self.selected > 0 {
+            self.selected -= 1;
+        } else {
+            self.selected = count - 1;
+        }
+    }
+
+    fn move_down(&mut self) {
+        let count = self.selectable_items().len();
+        if count == 0 {
+            return;
+        }
+        self.selected = (self.selected + 1) % count;
     }
 
     fn value_string(&self, f: Field) -> String {
@@ -118,6 +352,13 @@ impl App {
                 self.cfg.board.medtrum_default_model.as_str(),
                 self.cfg.board.medtrum_default_model.serial()
             ),
+            Field::AirReplayPath => self
+                .cfg
+                .cgms
+                .air_replay_path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "(synthetic)".into()),
             Field::Tz => self.cfg.board.tz.clone(),
             Field::ApSsidPrefix => self.cfg.board.ap_ssid_prefix.clone(),
             Field::ApPassword => self.cfg.board.ap_password.clone(),
@@ -125,70 +366,165 @@ impl App {
         }
     }
 
+    fn edit_seed(&self, f: Field) -> String {
+        match f {
+            Field::AirReplayPath => self
+                .cfg
+                .cgms
+                .air_replay_path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            other => self.value_string(other),
+        }
+    }
+
+    fn submenu_summary(&self, screen: Screen) -> String {
+        match screen {
+            Screen::ConfigureMedtrum => format!(
+                "{} ({})",
+                self.cfg.board.medtrum_default_model.as_str(),
+                self.cfg.board.medtrum_default_model.serial()
+            ),
+            Screen::ConfigureTandem => format!("{} records", self.cfg.board.tandem_history),
+            Screen::ConfigureCaresensAir => self
+                .cfg
+                .cgms
+                .air_replay_path
+                .as_ref()
+                .map(|p| {
+                    p.file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| p.display().to_string())
+                })
+                .unwrap_or_else(|| "synthetic".into()),
+            Screen::ConfigureDisplay => format!(
+                "SDA {}, SCL {}",
+                self.cfg.features.display_sda, self.cfg.features.display_scl
+            ),
+            Screen::WifiSettings => format!(
+                "{}, {}s",
+                self.cfg.board.ap_ssid_prefix, self.cfg.board.wifi_join_timeout_s
+            ),
+            Screen::SystemSettings => format!("{} KB log, {}", self.cfg.board.log_kb, self.cfg.board.tz),
+            Screen::Main => String::new(),
+        }
+    }
+
+    fn configurable_submenu(&self, f: Field) -> Option<(Screen, bool)> {
+        match f {
+            Field::Medtrum => Some((Screen::ConfigureMedtrum, self.cfg.pumps.medtrum)),
+            Field::Tandem => Some((Screen::ConfigureTandem, self.cfg.pumps.tandem)),
+            Field::CaresensAir => Some((Screen::ConfigureCaresensAir, self.cfg.cgms.caresens_air)),
+            Field::Display => Some((Screen::ConfigureDisplay, self.cfg.features.display)),
+            _ => None,
+        }
+    }
+
     fn activate(&mut self) {
-        match self.current_field() {
-            Field::Chip => {
-                let next = match self.cfg.chip {
-                    Chip::Esp32S3 => Chip::Esp32C3,
-                    Chip::Esp32C3 => Chip::Esp32S3,
-                };
-                self.cfg.set_chip(next);
-                self.dirty = true;
+        let Some(item) = self.current_item() else {
+            return;
+        };
+        match item {
+            ItemKind::Submenu(screen) => self.enter_screen(screen),
+            ItemKind::Back => {
+                self.go_back();
             }
-            Field::Dash => {
-                self.cfg.pumps.dash = !self.cfg.pumps.dash;
-                if !self.cfg.pumps.dash {
-                    self.cfg.pumps.omnipod5 = false;
+            ItemKind::Field(field) => match field {
+                Field::Chip => {
+                    let next = match self.cfg.chip {
+                        Chip::Esp32S3 => Chip::Esp32C3,
+                        Chip::Esp32C3 => Chip::Esp32S3,
+                    };
+                    self.cfg.set_chip(next);
+                    self.dirty = true;
                 }
-                self.dirty = true;
-            }
-            Field::Omnipod5 => {
-                self.cfg.pumps.omnipod5 = !self.cfg.pumps.omnipod5;
-                if self.cfg.pumps.omnipod5 {
-                    self.cfg.pumps.dash = true;
+                Field::Dash => {
+                    self.cfg.pumps.dash = !self.cfg.pumps.dash;
+                    if !self.cfg.pumps.dash {
+                        self.cfg.pumps.omnipod5 = false;
+                    }
+                    self.dirty = true;
                 }
-                self.dirty = true;
+                Field::Omnipod5 => {
+                    self.cfg.pumps.omnipod5 = !self.cfg.pumps.omnipod5;
+                    if self.cfg.pumps.omnipod5 {
+                        self.cfg.pumps.dash = true;
+                    }
+                    self.dirty = true;
+                }
+                Field::Ypsopump => {
+                    self.cfg.pumps.ypsopump = !self.cfg.pumps.ypsopump;
+                    self.dirty = true;
+                }
+                Field::Medtrum => {
+                    self.cfg.pumps.medtrum = !self.cfg.pumps.medtrum;
+                    self.dirty = true;
+                }
+                Field::Tandem => {
+                    self.cfg.pumps.tandem = !self.cfg.pumps.tandem;
+                    self.dirty = true;
+                }
+                Field::Dexcom => {
+                    self.cfg.cgms.dexcom = !self.cfg.cgms.dexcom;
+                    if !self.cfg.cgms.any() {
+                        self.cfg.cgms.virtual_person = false;
+                    }
+                    self.dirty = true;
+                }
+                Field::VirtualPerson => {
+                    self.cfg.cgms.virtual_person = !self.cfg.cgms.virtual_person;
+                    self.dirty = true;
+                }
+                Field::CaresensAir => {
+                    self.cfg.cgms.caresens_air = !self.cfg.cgms.caresens_air;
+                    if !self.cfg.cgms.caresens_air {
+                        self.cfg.cgms.air_replay_path = None;
+                    }
+                    if !self.cfg.cgms.any() {
+                        self.cfg.cgms.virtual_person = false;
+                    }
+                    self.dirty = true;
+                }
+                Field::Display => {
+                    self.cfg.features.display = !self.cfg.features.display;
+                    self.dirty = true;
+                }
+                Field::UsbControl => {
+                    self.cfg.features.usb_control = !self.cfg.features.usb_control;
+                    self.dirty = true;
+                }
+                Field::MedtrumModel => {
+                    self.cfg.board.medtrum_default_model =
+                        self.cfg.board.medtrum_default_model.toggle();
+                    self.dirty = true;
+                }
+                editable => {
+                    self.editing = Some(self.edit_seed(editable));
+                }
+            },
+        }
+        self.clamp_selected();
+    }
+
+    fn edit_or_configure(&mut self, allow_inline_edit: bool) {
+        let Some(item) = self.current_item() else {
+            return;
+        };
+        match item {
+            ItemKind::Submenu(screen) => self.enter_screen(screen),
+            ItemKind::Field(field) => {
+                if let Some((screen, enabled)) = self.configurable_submenu(field) {
+                    if enabled {
+                        self.enter_screen(screen);
+                    } else {
+                        self.status = format!("Enable {} first (Space) to configure it", field.label());
+                    }
+                } else if allow_inline_edit && field.is_editable() {
+                    self.editing = Some(self.edit_seed(field));
+                }
             }
-            Field::Ypsopump => {
-                self.cfg.pumps.ypsopump = !self.cfg.pumps.ypsopump;
-                self.dirty = true;
-            }
-            Field::Medtrum => {
-                self.cfg.pumps.medtrum = !self.cfg.pumps.medtrum;
-                self.dirty = true;
-            }
-            Field::Tandem => {
-                self.cfg.pumps.tandem = !self.cfg.pumps.tandem;
-                self.dirty = true;
-            }
-            Field::Dexcom => {
-                self.cfg.cgms.dexcom = !self.cfg.cgms.dexcom;
-                self.dirty = true;
-            }
-            Field::VirtualPerson => {
-                self.cfg.cgms.virtual_person = !self.cfg.cgms.virtual_person;
-                self.dirty = true;
-            }
-            Field::CaresensAir => {
-                self.cfg.cgms.caresens_air = !self.cfg.cgms.caresens_air;
-                self.dirty = true;
-            }
-            Field::Display => {
-                self.cfg.features.display = !self.cfg.features.display;
-                self.dirty = true;
-            }
-            Field::UsbControl => {
-                self.cfg.features.usb_control = !self.cfg.features.usb_control;
-                self.dirty = true;
-            }
-            Field::MedtrumModel => {
-                self.cfg.board.medtrum_default_model =
-                    self.cfg.board.medtrum_default_model.toggle();
-                self.dirty = true;
-            }
-            editable => {
-                self.editing = Some(self.value_string(editable));
-            }
+            ItemKind::Back => {}
         }
     }
 
@@ -196,50 +532,75 @@ impl App {
         let Some(val) = self.editing.take() else {
             return;
         };
-        let f = self.current_field();
+        let Some(ItemKind::Field(f)) = self.current_item() else {
+            return;
+        };
         let trimmed = val.trim();
         match f {
-            Field::DisplaySda => {
-                if let Ok(v) = trimmed.parse() {
+            Field::DisplaySda => match trimmed.parse() {
+                Ok(v) => {
                     self.cfg.features.display_sda = v;
                     self.dirty = true;
+                    self.status = format!("{} = {v}", f.label());
                 }
-            }
-            Field::DisplayScl => {
-                if let Ok(v) = trimmed.parse() {
+                Err(_) => self.status = format!("Invalid number: {trimmed}"),
+            },
+            Field::DisplayScl => match trimmed.parse() {
+                Ok(v) => {
                     self.cfg.features.display_scl = v;
                     self.dirty = true;
+                    self.status = format!("{} = {v}", f.label());
                 }
-            }
-            Field::LogKb => {
-                if let Ok(v) = trimmed.parse() {
+                Err(_) => self.status = format!("Invalid number: {trimmed}"),
+            },
+            Field::LogKb => match trimmed.parse() {
+                Ok(v) => {
                     self.cfg.board.log_kb = v;
                     self.dirty = true;
+                    self.status = format!("{} = {v}", f.label());
                 }
-            }
-            Field::TandemHistory => {
-                if let Ok(v) = trimmed.parse() {
+                Err(_) => self.status = format!("Invalid number: {trimmed}"),
+            },
+            Field::TandemHistory => match trimmed.parse() {
+                Ok(v) => {
                     self.cfg.board.tandem_history = v;
                     self.dirty = true;
+                    self.status = format!("{} = {v}", f.label());
                 }
-            }
-            Field::WifiTimeout => {
-                if let Ok(v) = trimmed.parse() {
+                Err(_) => self.status = format!("Invalid number: {trimmed}"),
+            },
+            Field::WifiTimeout => match trimmed.parse() {
+                Ok(v) => {
                     self.cfg.board.wifi_join_timeout_s = v;
                     self.dirty = true;
+                    self.status = format!("{} = {v}", f.label());
                 }
+                Err(_) => self.status = format!("Invalid number: {trimmed}"),
+            },
+            Field::AirReplayPath => {
+                if trimmed.is_empty() {
+                    self.cfg.cgms.air_replay_path = None;
+                    self.status = "Air replay path cleared (synthetic)".into();
+                } else {
+                    self.cfg.cgms.air_replay_path = Some(PathBuf::from(trimmed));
+                    self.status = format!("Air replay path = {trimmed}");
+                }
+                self.dirty = true;
             }
             Field::Tz => {
                 self.cfg.board.tz = trimmed.to_string();
                 self.dirty = true;
+                self.status = format!("{} = {trimmed}", f.label());
             }
             Field::ApSsidPrefix => {
                 self.cfg.board.ap_ssid_prefix = trimmed.to_string();
                 self.dirty = true;
+                self.status = format!("{} = {trimmed}", f.label());
             }
             Field::ApPassword => {
                 self.cfg.board.ap_password = val;
                 self.dirty = true;
+                self.status = format!("{} updated", f.label());
             }
             _ => {}
         }
@@ -250,6 +611,9 @@ impl App {
         self.preset_idx = (self.preset_idx + 1) % presets.len();
         let (name, cfg) = &presets[self.preset_idx];
         self.cfg = cfg.clone();
+        self.screen = Screen::Main;
+        self.nav_stack.clear();
+        self.clamp_selected();
         self.dirty = true;
         self.status = format!("Preset: {name}");
     }
@@ -295,48 +659,103 @@ fn draw(frame: &mut Frame, app: &App) {
             " ESP-Sim Configurator ",
             Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
         ),
-        Span::raw(format!("— {}{dirty_mark} ({})", app.path.display(), app.cfg.chip.as_str())),
+        Span::raw(format!(
+            "— {}{dirty_mark} ({})",
+            app.path.display(),
+            app.cfg.chip.as_str()
+        )),
     ]))
     .block(Block::default().borders(Borders::ALL));
     frame.render_widget(header, outer[0]);
 
     let body = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(52), Constraint::Percentage(48)])
+        .constraints([Constraint::Percentage(54), Constraint::Percentage(46)])
         .split(outer[1]);
 
-    // Left: interactive option list.
-    let items: Vec<ListItem> = FIELDS
+    // Left: section-grouped interactive list.
+    let rows = app.rows_for_screen();
+    let mut selected_display_idx = None;
+    let mut item_idx = 0usize;
+    let items: Vec<ListItem> = rows
         .iter()
         .enumerate()
-        .map(|(i, &(group, field, label))| {
-            let val = if i == app.selected {
-                app.editing
-                    .as_ref()
-                    .map(|e| format!("{e}_"))
-                    .unwrap_or_else(|| app.value_string(field))
-            } else {
-                app.value_string(field)
-            };
-            let prefix = match group {
-                Some(g) => format!("[{g}] "),
-                None => "  ".into(),
-            };
-            let line = Line::from(vec![
-                Span::styled(prefix, Style::default().fg(Color::DarkGray)),
-                Span::styled(
-                    format!("{val:<12} "),
-                    Style::default().fg(Color::Yellow),
-                ),
-                Span::raw(label),
-            ]);
-            ListItem::new(line)
+        .map(|(display_idx, row)| match row {
+            Row::Header(title) => ListItem::new(Line::from(Span::styled(
+                (*title).to_string(),
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ))),
+            Row::Item(kind) => {
+                let is_selected = item_idx == app.selected;
+                if is_selected {
+                    selected_display_idx = Some(display_idx);
+                }
+                item_idx += 1;
+
+                let line = match *kind {
+                    ItemKind::Field(field) if field.is_checkbox() => {
+                        let mut spans = vec![
+                            Span::raw("  "),
+                            Span::styled(
+                                format!("{} ", app.value_string(field)),
+                                Style::default().fg(Color::Yellow),
+                            ),
+                            Span::raw(format!("{:<24}", field.label())),
+                        ];
+                        if let Some((_, true)) = app.configurable_submenu(field) {
+                            spans.push(Span::styled(
+                                " [e] Configure",
+                                Style::default().fg(Color::DarkGray),
+                            ));
+                        }
+                        Line::from(spans)
+                    }
+                    ItemKind::Field(field) => {
+                        let val = if is_selected {
+                            app.editing
+                                .as_ref()
+                                .map(|e| format!("{e}_"))
+                                .unwrap_or_else(|| app.value_string(field))
+                        } else {
+                            app.value_string(field)
+                        };
+                        Line::from(vec![
+                            Span::raw(format!("  {:<24} ", field.label())),
+                            Span::styled(val, Style::default().fg(Color::Yellow)),
+                        ])
+                    }
+                    ItemKind::Submenu(screen) => Line::from(vec![
+                        Span::raw("  "),
+                        Span::styled("▸ ", Style::default().fg(Color::Cyan)),
+                        Span::raw(format!("{:<24}", screen.label())),
+                        Span::styled(
+                            app.submenu_summary(screen),
+                            Style::default().fg(Color::DarkGray),
+                        ),
+                    ]),
+                    ItemKind::Back => {
+                        let style = if is_selected {
+                            Style::default()
+                        } else {
+                            Style::default().fg(Color::DarkGray)
+                        };
+                        Line::from(Span::styled("  ← Back", style))
+                    }
+                };
+                ListItem::new(line)
+            }
         })
         .collect();
     let mut state = ListState::default();
-    state.select(Some(app.selected));
+    state.select(selected_display_idx);
     let list = List::new(items)
-        .block(Block::default().title("Configuration").borders(Borders::ALL))
+        .block(
+            Block::default()
+                .title(app.screen.title())
+                .borders(Borders::ALL),
+        )
         .highlight_style(
             Style::default()
                 .bg(Color::Blue)
@@ -428,9 +847,15 @@ fn draw(frame: &mut Frame, app: &App) {
     frame.render_widget(notes, right[3]);
 
     let help = if app.editing.is_some() {
-        "Enter: commit  Esc: cancel  Backspace: delete"
+        if matches!(app.current_item(), Some(ItemKind::Field(Field::AirReplayPath))) {
+            "Enter: commit (empty = synthetic)  Esc: cancel  Backspace: delete"
+        } else {
+            "Enter: commit  Esc: cancel  Backspace: delete"
+        }
+    } else if app.screen != Screen::Main {
+        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  p: preset  s: save  q: quit"
     } else {
-        "↑/↓: move  Space/Enter: toggle/edit  p: preset  s: save  q: quit"
+        "↑/↓: move  Space/Enter: toggle/open  e/→: configure  p: preset  s: save  q: quit"
     };
     let footer = Paragraph::new(format!("{help}   |   {}", app.status))
         .block(Block::default().borders(Borders::ALL));
@@ -475,18 +900,20 @@ fn run_loop(
                 continue;
             }
             match key.code {
-                KeyCode::Char('q') | KeyCode::Esc => break,
-                KeyCode::Up | KeyCode::Char('k') => {
-                    if app.selected > 0 {
-                        app.selected -= 1;
-                    } else {
-                        app.selected = FIELDS.len() - 1;
+                KeyCode::Char('q') => break,
+                KeyCode::Esc => {
+                    if !app.go_back() {
+                        break;
                     }
                 }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    app.selected = (app.selected + 1) % FIELDS.len();
+                KeyCode::Left | KeyCode::Char('h') | KeyCode::Backspace => {
+                    app.go_back();
                 }
+                KeyCode::Up | KeyCode::Char('k') => app.move_up(),
+                KeyCode::Down | KeyCode::Char('j') => app.move_down(),
                 KeyCode::Char(' ') | KeyCode::Enter => app.activate(),
+                KeyCode::Char('e') => app.edit_or_configure(true),
+                KeyCode::Right | KeyCode::Char('l') => app.edit_or_configure(false),
                 KeyCode::Char('p') => app.cycle_preset(),
                 KeyCode::Char('s') => app.save(),
                 _ => {}
@@ -494,4 +921,197 @@ fn run_loop(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{CgmsConfig, PumpsConfig};
+
+    fn test_app(cfg: SimConfig) -> App {
+        App::new(cfg, Path::new("espsim.toml"))
+    }
+
+    fn select_item(app: &mut App, target: ItemKind) {
+        let idx = app
+            .selectable_items()
+            .iter()
+            .position(|&item| item == target)
+            .unwrap_or_else(|| panic!("item {target:?} not found on {:?}", app.screen));
+        app.selected = idx;
+    }
+
+    #[test]
+    fn headers_precede_first_items_on_separate_lines() {
+        let app = test_app(SimConfig::preset_all_s3());
+        let rows = app.rows_for_screen();
+        let expected_pairs = [
+            (Row::Header("Target Board"), Row::Item(ItemKind::Field(Field::Chip))),
+            (Row::Header("Pumps"), Row::Item(ItemKind::Field(Field::Dash))),
+            (Row::Header("CGMs"), Row::Item(ItemKind::Field(Field::Dexcom))),
+            (Row::Header("Features"), Row::Item(ItemKind::Field(Field::Display))),
+            (
+                Row::Header("Board Settings"),
+                Row::Item(ItemKind::Submenu(Screen::WifiSettings)),
+            ),
+        ];
+        for (header, item) in expected_pairs {
+            let pos = rows
+                .iter()
+                .position(|r| r == &header)
+                .unwrap_or_else(|| panic!("missing header {header:?}"));
+            assert_eq!(rows.get(pos + 1), Some(&item));
+        }
+    }
+
+    #[test]
+    fn device_settings_follow_enabled_devices() {
+        let mut cfg = SimConfig::preset_all_s3();
+        cfg.pumps = PumpsConfig::none();
+        cfg.cgms = CgmsConfig {
+            dexcom: true,
+            virtual_person: true,
+            caresens_air: false,
+            air_replay_path: None,
+        };
+        cfg.features.display = false;
+        let app = test_app(cfg);
+        let rows = app.rows_for_screen();
+        assert!(!rows.contains(&Row::Header("Device Settings")));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureTandem))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureMedtrum))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureCaresensAir))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureDisplay))));
+
+        let mut app = test_app(SimConfig::preset_all_s3());
+        app.cfg.pumps.medtrum = false;
+        app.cfg.cgms.caresens_air = false;
+        let rows = app.rows_for_screen();
+        assert!(rows.contains(&Row::Header("Device Settings")));
+        assert!(rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureTandem))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureMedtrum))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureCaresensAir))));
+        assert!(!rows.contains(&Row::Item(ItemKind::Submenu(Screen::ConfigureDisplay))));
+    }
+
+    #[test]
+    fn disabling_cgms_clears_virtual_person_and_air_replay() {
+        let mut app = test_app(SimConfig::preset_all_s3());
+        app.cfg.cgms.air_replay_path = Some(PathBuf::from("capture.bin"));
+
+        select_item(&mut app, ItemKind::Field(Field::CaresensAir));
+        app.activate();
+        assert!(!app.cfg.cgms.caresens_air);
+        assert!(app.cfg.cgms.air_replay_path.is_none());
+        assert!(app.cfg.cgms.virtual_person); // Dexcom is still enabled.
+
+        select_item(&mut app, ItemKind::Field(Field::Dexcom));
+        app.activate();
+        assert!(!app.cfg.cgms.dexcom);
+        assert!(!app.cfg.cgms.virtual_person);
+        assert!(
+            !app.selectable_items()
+                .contains(&ItemKind::Field(Field::VirtualPerson))
+        );
+    }
+
+    #[test]
+    fn configure_key_and_back_navigation() {
+        let mut app = test_app(SimConfig::preset_all_s3());
+        select_item(&mut app, ItemKind::Field(Field::Tandem));
+        let tandem_idx = app.selected;
+
+        app.edit_or_configure(true);
+        assert_eq!(app.screen, Screen::ConfigureTandem);
+        assert_eq!(
+            app.selectable_items(),
+            vec![ItemKind::Field(Field::TandemHistory), ItemKind::Back]
+        );
+
+        assert!(app.go_back());
+        assert_eq!(app.screen, Screen::Main);
+        assert_eq!(app.selected, tandem_idx);
+
+        app.activate(); // Disable Tandem.
+        assert!(!app.cfg.pumps.tandem);
+        app.edit_or_configure(true);
+        assert_eq!(app.screen, Screen::Main);
+        assert!(app.status.contains("Enable Tandem Mobi first"));
+    }
+
+    #[test]
+    fn submenus_and_commit_edit_work() {
+        let mut app = test_app(SimConfig::preset_all_s3());
+
+        select_item(&mut app, ItemKind::Submenu(Screen::WifiSettings));
+        app.activate();
+        assert_eq!(app.screen, Screen::WifiSettings);
+        assert_eq!(
+            app.selectable_items(),
+            vec![
+                ItemKind::Field(Field::ApSsidPrefix),
+                ItemKind::Field(Field::ApPassword),
+                ItemKind::Field(Field::WifiTimeout),
+                ItemKind::Back,
+            ]
+        );
+        select_item(&mut app, ItemKind::Field(Field::WifiTimeout));
+        app.editing = Some("not-a-number".into());
+        app.commit_edit();
+        assert_eq!(app.cfg.board.wifi_join_timeout_s, 60);
+        assert!(app.status.contains("Invalid number"));
+        app.editing = Some("90".into());
+        app.commit_edit();
+        assert_eq!(app.cfg.board.wifi_join_timeout_s, 90);
+        app.go_back();
+
+        select_item(&mut app, ItemKind::Submenu(Screen::SystemSettings));
+        app.activate();
+        assert_eq!(
+            app.selectable_items(),
+            vec![
+                ItemKind::Field(Field::LogKb),
+                ItemKind::Field(Field::Tz),
+                ItemKind::Back,
+            ]
+        );
+        select_item(&mut app, ItemKind::Field(Field::Tz));
+        app.editing = Some("CET-1CEST".into());
+        app.commit_edit();
+        assert_eq!(app.cfg.board.tz, "CET-1CEST");
+        app.go_back();
+
+        select_item(&mut app, ItemKind::Submenu(Screen::ConfigureCaresensAir));
+        app.activate();
+        select_item(&mut app, ItemKind::Field(Field::AirReplayPath));
+        app.editing = Some("replays/air-replay.bin".into());
+        app.commit_edit();
+        assert_eq!(
+            app.cfg.cgms.air_replay_path,
+            Some(PathBuf::from("replays/air-replay.bin"))
+        );
+        app.editing = Some("   ".into());
+        app.commit_edit();
+        assert_eq!(app.cfg.cgms.air_replay_path, None);
+    }
+
+    #[test]
+    fn switching_chip_updates_display_submenu() {
+        let mut app = test_app(SimConfig::preset_all_s3());
+        assert!(!app.cfg.features.display);
+        assert!(
+            !app.selectable_items()
+                .contains(&ItemKind::Submenu(Screen::ConfigureDisplay))
+        );
+
+        select_item(&mut app, ItemKind::Field(Field::Chip));
+        app.activate();
+        assert_eq!(app.cfg.chip, Chip::Esp32C3);
+        assert!(app.cfg.features.display);
+        assert!(
+            app.selectable_items()
+                .contains(&ItemKind::Submenu(Screen::ConfigureDisplay))
+        );
+        assert_eq!(app.submenu_summary(Screen::ConfigureDisplay), "SDA 5, SCL 6");
+    }
 }
