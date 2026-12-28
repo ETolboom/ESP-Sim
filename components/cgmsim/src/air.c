@@ -201,13 +201,17 @@ void air_info_blob(const air_state_t *st, bool corrupt, uint8_t out[AIR_INFO_LEN
     memcpy(out + 47, "991231", 6); /* expiration */
     put16(out + 53, 7200);         /* stabilizationInterval */
     put16(out + 55, AIR_INTERVAL); /* cgmDataInterval */
-    put16(out + 57, 1000);         /* bleAdvInterval */
-    out[59] = 60;                  /* bleAdvDuration */
-    out[60] = 0;                   /* age */
-    put16(out + 61, 0);            /* allowedList */
+    /* The next four: an app stores them and acts on none; their units are not
+     * known here. */
+    put16(out + 57, 300);          /* bleAdvInterval */
+    out[59] = 10;                  /* bleAdvDuration */
+    out[60] = 18;                  /* age */
+    put16(out + 61, 1);            /* allowedList */
     putf(out + 63, 500.0f);        /* maxGlucose */
     putf(out + 67, 40.0f);         /* minGlucose */
-    out[71] = 3;                   /* mCLibraryVersion */
+    /* mCLibraryVersion: 2. From 2 an app takes the 72 + 157 + 205 bytes
+     * (air_info_chunks). */
+    out[71] = 2;
     for (int i = 72; i < AIR_INFO_LEN - 2; i++) {
         out[i] = (uint8_t)(i * 7);
     }
@@ -272,7 +276,8 @@ size_t air_record_frame(const air_state_t *st, const air_rec_t *r, uint8_t out[A
     put32(out + 8, 0);
     put32(out + 12, r->seq);
     put32(out + 16, r->t);
-    put16(out + 20, 3000); /* battery, mV (made up) */
+    /* Battery, a raw 12-bit reading (made up), well clear of low. */
+    put16(out + 20, 3000);
     put16(out + 22, 3350); /* 33.50 C */
     for (int i = 0; i < AIR_SAMPLES; i++) {
         put16(out + 24 + 2 * i, air_adc(r, i));
@@ -893,7 +898,9 @@ static void app_info(air_t *a, int c, const uint8_t *p, size_t n, int64_t now)
     put16(f + 11, 10000);   /* AdcInterval: 10 s, in ms (Juggluco compares /5000 in seconds) */
     f[30] = 0;              /* QcResultFlag */
     f[31] = check;          /* KeyCheckResult (read from software 1.5) */
-    send(a, c, AIR_CHR_CONTROL, f, sizeof f);
+    /* From software 1.5 the answer runs to byte 40 (zero past the key check);
+     * before 1.5 it ends at byte 29. */
+    send(a, c, AIR_CHR_CONTROL, f, st->sw >= 15 ? AIR_APPINFO_LEN : AIR_APPINFO_LEN_OLD);
 }
 
 static void start_info(air_t *a, int c, const uint8_t *p, size_t n, int64_t now)

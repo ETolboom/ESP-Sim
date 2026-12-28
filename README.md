@@ -538,6 +538,19 @@ code (GPL-3.0-or-later: `AirGattCallback.java` and `air/{air.hpp,java.cpp}`),
 which is the app side; the simulator is its mirror. Nothing here was compared
 with a real sensor.
 
+Three details an app may rely on:
+
+- the `C0 01` answer is 41 bytes from software 1.5 and 30 before it (the
+  bytes past the key check are zero here);
+- the sensor info's library version (byte 71) is 2: from 2 an app keeps the
+  first 72, 157 and 205 bytes of the three payloads;
+- the sensor info's advertising interval and duration (bytes 57 and 59), age
+  and allowed list are 300, 10, 18 and 1. Their units are not known here, and
+  nor are a real sensor's values.
+
+When the sensor advertises (the burst above) comes from the bench scan. The
+simulator's manufacturer string and model are its own, not a sensor's.
+
 - **GATT:** three services (`7bda`, `9a20`, `9dc2`) and Juggluco's ten
   characteristics: seven strings (serial, software revision "1.5" and so on),
   the record stream `9b74`, the control point `9ee4` and the handshake point
@@ -550,14 +563,16 @@ with a real sensor.
   ("Device Change limit exceeded"). An earlier bond holder cannot come back.
   A central with keys from another sensor is refused and its keys dropped.
 - **One connection at a time** (or two, a panel setting).
-- **Frames:** `C0 03` handshake (software 1.5); `C0 01` app info, with the
-  key-check flag for 1.5 and the AES-CBC auth check from 1.4; `C0 02` start
+- **Frames:** `C0 03` handshake (software 1.5); `C0 01` app info (41 bytes
+  from 1.5, 30 before), with the key-check flag for 1.5 and the AES-CBC auth
+  check from 1.4; `C0 02` start
   info; `C2 01/02/03` sensor info, 726 bytes in chunks that fit the MTU,
   closed by a big-endian CRC-16/CCITT (init `0xFFFF`); `C3 02` time sync;
   `C4 01` record count after a sequence number, then `C5 01` records; `CC 02`
   sensor ended; `CD 02` transmitter reset.
 - **Records:** one every 5 minutes, each 30 raw ADC values (10 s apart), the
-  sequence number, the sensor's clock, a made-up battery and temperature. The
+  sequence number, the sensor's clock, a made-up battery (a raw value, well clear of low) and
+  temperature. The
   last 12 hours (144 records) are kept and served from any sequence number.
   If the board was off, the gap is filled at the current value, as a sensor
   keeps recording. Until a `C3 02` the sensor's clock counts seconds from its
