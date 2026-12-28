@@ -1,0 +1,20 @@
+[package]
+name = "espsim-cgm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Portable no_std Dexcom G6/G7, virtual person, and CareSens Air CGM simulator core"
+
+[features]
+default = ["dexcom", "person", "air", "air-replay"]
+dexcom = []
+person = []
+air = []
+air-replay = ["air"]
+
+[dependencies]
+espsim-crypto = { path = "../espsim-crypto" }
+libm.workspace = true
+
+[dev-dependencies]
+aes.workspace = true

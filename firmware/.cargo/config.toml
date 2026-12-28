@@ -1,0 +1,16 @@
+[build]
+# Pass --target explicitly for esp32s3 (xtensa-esp32s3-espidf) or esp32c3 (riscv32imc-esp-espidf)
+
+[target.xtensa-esp32s3-espidf]
+linker = "ldproxy"
+rustflags = ["--cfg", "espidf_time64"]
+
+[target.riscv32imc-esp-espidf]
+linker = "ldproxy"
+rustflags = ["--cfg", "espidf_time64"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+ESP_IDF_TOOLS_INSTALL_DIR = "workspace"

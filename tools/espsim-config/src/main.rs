@@ -1,0 +1,424 @@
+//! CLI entrypoint for `espsim-config`: interactive TUI, non-interactive
+//! configurator, validator, feature printer, and build/flash/OTA runner.
+//!
+//! SPDX-License-Identifier: GPL-3.0-or-later
+
+mod budget;
+mod codegen;
+mod config;
+mod tui;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{bail, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+use espsim_core::capabilities::Chip;
+
+use crate::budget::BudgetStatus;
+use crate::config::{MedtrumModel, SimConfig, DEFAULT_CONFIG_PATH};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ChipArg {
+    Esp32s3,
+    Esp32c3,
+}
+
+impl From<ChipArg> for Chip {
+    fn from(v: ChipArg) -> Self {
+        match v {
+            ChipArg::Esp32s3 => Chip::Esp32S3,
+            ChipArg::Esp32c3 => Chip::Esp32C3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModelArg {
+    U200,
+    U300,
+}
+
+impl From<ModelArg> for MedtrumModel {
+    fn from(v: ModelArg) -> Self {
+        match v {
+            ModelArg::U200 => MedtrumModel::U200,
+            ModelArg::U300 => MedtrumModel::U300,
+        }
+    }
+}
+
+#[derive(Parser)]
+#[command(name = "espsim-config", about = "Configure ESP-Sim firmware builds (TUI + CLI)")]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Launch the interactive terminal configurator (default when no subcommand is given)
+    Tui {
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+    },
+    /// Generate an espsim.toml non-interactively
+    Configure {
+        #[arg(long, value_enum)]
+        chip: ChipArg,
+        /// Comma-separated pumps: dash,o5,ypso,medtrum,tandem (or none)
+        #[arg(long, default_value = "")]
+        pumps: String,
+        /// Comma-separated CGMs: dexcom,person,air (or none)
+        #[arg(long, default_value = "")]
+        cgms: String,
+        #[arg(long)]
+        air_replay: Option<PathBuf>,
+        #[arg(long)]
+        display: Option<bool>,
+        #[arg(long, default_value_t = true)]
+        usb_control: bool,
+        #[arg(long)]
+        tz: Option<String>,
+        #[arg(long)]
+        ap_ssid_prefix: Option<String>,
+        #[arg(long)]
+        ap_password: Option<String>,
+        #[arg(long)]
+        wifi_join_timeout: Option<u16>,
+        #[arg(long)]
+        log_kb: Option<u16>,
+        #[arg(long)]
+        tandem_history: Option<u16>,
+        #[arg(long, value_enum)]
+        medtrum_model: Option<ModelArg>,
+        #[arg(short, long, default_value = DEFAULT_CONFIG_PATH)]
+        output: PathBuf,
+    },
+    /// Validate an espsim.toml and print flash/RAM budget estimates
+    Validate {
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print Cargo target and feature flags for CI/scripts/agents
+    PrintFeatures {
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Build firmware using the saved configuration
+    Build {
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Flash firmware over USB using espflash
+    Flash {
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Upload firmware over Wi-Fi via POST /ota
+    Ota {
+        host: String,
+        #[arg(default_value = DEFAULT_CONFIG_PATH)]
+        path: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+fn load_or_default(path: &Path) -> Result<SimConfig> {
+    if path.exists() {
+        SimConfig::load(path)
+    } else {
+        Ok(SimConfig::preset_all_s3())
+    }
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    match cli.command {
+        None => {
+            let path = PathBuf::from(DEFAULT_CONFIG_PATH);
+            tui::run(load_or_default(&path)?, &path)
+        }
+        Some(Commands::Tui { path }) => tui::run(load_or_default(&path)?, &path),
+        Some(Commands::Configure {
+            chip,
+            pumps,
+            cgms,
+            air_replay,
+            display,
+            usb_control,
+            tz,
+            ap_ssid_prefix,
+            ap_password,
+            wifi_join_timeout,
+            log_kb,
+            tandem_history,
+            medtrum_model,
+            output,
+        }) => {
+            let chip: Chip = chip.into();
+            let mut cfg = SimConfig::for_chip(chip);
+            cfg.pumps = config::PumpsConfig::none();
+            for item in pumps.split(',').map(str::trim).filter(|s| !s.is_empty() && *s != "none") {
+                match item {
+                    "dash" => cfg.pumps.dash = true,
+                    "o5" | "omnipod5" => {
+                        cfg.pumps.dash = true;
+                        cfg.pumps.omnipod5 = true;
+                    }
+                    "ypso" | "ypsopump" => cfg.pumps.ypsopump = true,
+                    "medtrum" => cfg.pumps.medtrum = true,
+                    "tandem" => cfg.pumps.tandem = true,
+                    other => bail!("unknown pump '{other}' (expected dash,o5,ypso,medtrum,tandem)"),
+                }
+            }
+            cfg.cgms = config::CgmsConfig::none();
+            for item in cgms.split(',').map(str::trim).filter(|s| !s.is_empty() && *s != "none") {
+                match item {
+                    "dexcom" | "g6" | "g7" => cfg.cgms.dexcom = true,
+                    "person" | "virtual-person" | "virtual_person" => {
+                        cfg.cgms.virtual_person = true;
+                    }
+                    "air" | "caresens-air" | "caresens_air" => cfg.cgms.caresens_air = true,
+                    other => bail!("unknown cgm '{other}' (expected dexcom,person,air)"),
+                }
+            }
+            cfg.cgms.air_replay_path = air_replay;
+            if let Some(d) = display {
+                cfg.features.display = d;
+            }
+            cfg.features.usb_control = usb_control;
+            if let Some(v) = tz {
+                cfg.board.tz = v;
+            }
+            if let Some(v) = ap_ssid_prefix {
+                cfg.board.ap_ssid_prefix = v;
+            }
+            if let Some(v) = ap_password {
+                cfg.board.ap_password = v;
+            }
+            if let Some(v) = wifi_join_timeout {
+                cfg.board.wifi_join_timeout_s = v;
+            }
+            if let Some(v) = log_kb {
+                cfg.board.log_kb = v;
+            }
+            if let Some(v) = tandem_history {
+                cfg.board.tandem_history = v;
+            }
+            if let Some(m) = medtrum_model {
+                cfg.board.medtrum_default_model = m.into();
+            }
+            let (errors, warnings) = cfg.validate();
+            for w in &warnings {
+                eprintln!("warning: {w}");
+            }
+            if !errors.is_empty() {
+                for e in &errors {
+                    eprintln!("error: {e}");
+                }
+                bail!("configuration invalid");
+            }
+            cfg.save(&output)?;
+            println!("Wrote {}", output.display());
+            Ok(())
+        }
+        Some(Commands::Validate { path, json }) => {
+            let cfg = SimConfig::load(&path)?;
+            let (errors, warnings) = cfg.validate();
+            let report = budget::estimate(&cfg);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "errors": errors,
+                        "warnings": warnings,
+                        "budget": report,
+                    }))?
+                );
+            } else {
+                println!("Chip: {}", report.chip.as_str());
+                println!(
+                    "Flash: {} / {} KB ({}%, {:?})",
+                    report.flash_used_kb,
+                    report.flash_limit_kb,
+                    report.flash_pct,
+                    report.flash_status
+                );
+                println!(
+                    "SRAM:  {} / {} KB ({}%, {:?})",
+                    report.ram_used_kb, report.ram_limit_kb, report.ram_pct, report.ram_status
+                );
+                for w in &warnings {
+                    println!("warning: {w}");
+                }
+                for n in &report.notes {
+                    println!("note: {n}");
+                }
+                for e in &errors {
+                    eprintln!("error: {e}");
+                }
+            }
+            if !errors.is_empty()
+                || report.flash_status == BudgetStatus::Overflow
+                || report.ram_status == BudgetStatus::Overflow
+            {
+                bail!("validation failed");
+            }
+            Ok(())
+        }
+        Some(Commands::PrintFeatures { path, json }) => {
+            let cfg = SimConfig::load(&path)?;
+            let plan = codegen::build_plan(&cfg);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&plan)?);
+            } else {
+                println!("{}", plan.cargo_args.join(" "));
+            }
+            Ok(())
+        }
+        Some(Commands::Build { path, dry_run }) => {
+            let cfg = SimConfig::load(&path)?;
+            let plan = codegen::build_plan(&cfg);
+            if dry_run || !Path::new("firmware/Cargo.toml").exists() {
+                for (k, v) in &plan.env {
+                    println!("{k}={v}");
+                }
+                println!("{}", plan.build_cmd);
+                return Ok(());
+            }
+            let status = Command::new("bash")
+                .args(["-c", &plan.build_cmd])
+                .status()?;
+            if !status.success() {
+                bail!("cargo build failed");
+            }
+            Ok(())
+        }
+        Some(Commands::Flash { path, dry_run }) => {
+            let cfg = SimConfig::load(&path)?;
+            let plan = codegen::build_plan(&cfg);
+            if dry_run || which("espflash").is_none() || !Path::new("firmware/Cargo.toml").exists() {
+                println!("{}", plan.flash_cmd);
+                return Ok(());
+            }
+            let status = Command::new("espflash")
+                .args([
+                    "flash",
+                    "--monitor",
+                    &format!("firmware/target/{}/release/espsim-firmware", plan.target),
+                ])
+                .status()?;
+            if !status.success() {
+                bail!("espflash failed");
+            }
+            Ok(())
+        }
+        Some(Commands::Ota {
+            host,
+            path,
+            dry_run,
+        }) => {
+            let cfg = SimConfig::load(&path)?;
+            let plan = codegen::build_plan(&cfg);
+            let cmd = plan.ota_cmd_template.replace("<board-ip>", &host);
+            println!("{cmd}");
+            if dry_run {
+                return Ok(());
+            }
+            let bin = format!("firmware/target/{}/release/espsim-firmware.bin", plan.target);
+            if !Path::new(&bin).exists() {
+                bail!("firmware binary not found: {bin} (run build first)");
+            }
+            let status = Command::new("curl")
+                .args(["-X", "POST", "--data-binary", &format!("@{bin}"), &format!("http://{host}/ota")])
+                .status()?;
+            if !status.success() {
+                bail!("OTA upload failed");
+            }
+            Ok(())
+        }
+    }
+}
+
+fn which(bin: &str) -> Option<PathBuf> {
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths)
+            .map(|dir| dir.join(bin))
+            .find(|p| p.is_file())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toml_round_trip() {
+        let cfg = SimConfig::preset_omnipod_dexcom_c3();
+        let s = toml::to_string_pretty(&cfg).unwrap();
+        let decoded: SimConfig = toml::from_str(&s).unwrap();
+        assert_eq!(decoded, cfg);
+    }
+
+    #[test]
+    fn validation_catches_errors() {
+        let mut cfg = SimConfig::preset_all_s3();
+        cfg.board.ap_password = "short".into();
+        let (errs, _) = cfg.validate();
+        assert!(errs.iter().any(|e| e.contains("ap_password")));
+
+        cfg.board.ap_password = "valid-password".into();
+        cfg.pumps = config::PumpsConfig::none();
+        cfg.cgms = config::CgmsConfig::none();
+        let (errs, _) = cfg.validate();
+        assert!(errs.iter().any(|e| e.contains("at least one")));
+    }
+
+    #[test]
+    fn chip_switch_updates_defaults() {
+        let mut cfg = SimConfig::preset_all_s3();
+        assert!(!cfg.features.display);
+        assert_eq!(cfg.board.log_kb, 32);
+        assert_eq!(cfg.board.tandem_history, 1024);
+
+        cfg.set_chip(Chip::Esp32C3);
+        assert!(cfg.features.display);
+        assert_eq!(cfg.board.log_kb, 16);
+        assert_eq!(cfg.board.tandem_history, 256);
+    }
+
+    #[test]
+    fn budget_reports_ok_and_overflow() {
+        let slim = SimConfig::preset_omnipod_dexcom_c3();
+        let r = budget::estimate(&slim);
+        assert_eq!(r.flash_status, BudgetStatus::Ok);
+        assert_eq!(r.ram_status, BudgetStatus::Ok);
+
+        let mut huge = SimConfig::preset_all_s3();
+        huge.set_chip(Chip::Esp32C3);
+        huge.board.tandem_history = 4000;
+        let r = budget::estimate(&huge);
+        assert_eq!(r.ram_status, BudgetStatus::Overflow);
+    }
+
+    #[test]
+    fn codegen_is_deterministic() {
+        let cfg = SimConfig::preset_tandem_dexcom_c3();
+        let plan = codegen::build_plan(&cfg);
+        assert_eq!(plan.target, "riscv32imc-esp-espidf");
+        assert_eq!(
+            plan.features,
+            vec!["esp32c3", "pump-tandem", "cgm-dexcom", "cgm-person", "display", "usb-control"]
+        );
+    }
+}

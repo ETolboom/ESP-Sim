@@ -40,14 +40,24 @@ var frameCases = []frameCase{
 	{name: "signed_big_mtu", opcode: 0xa5, txID: 255, cargo: seq(30, 0x80), signed: true, key: seq(64, 0x10), since: 86400, chunk: 182},
 }
 
-func goldenHeader() []byte {
+func rustGolden() []byte {
 	var b bytes.Buffer
 	b.WriteString(generatedNote)
-	b.WriteString("/* What faketandem's own framing (pkg/protocol) makes of fixed messages. */\n")
-	b.WriteString("#pragma once\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n")
-	b.WriteString("typedef struct {\n    const char *name;\n    uint8_t opcode, tx_id;\n    const uint8_t *cargo;\n    size_t cargo_len;\n" +
-		"    bool is_signed;\n    const uint8_t *key;\n    size_t key_len;\n    uint32_t since_reset;\n    size_t chunk;\n" +
-		"    const uint8_t *frames; /* each fragment after its length byte */\n    size_t frames_len;\n    int n_frames;\n} golden_td_frame_t;\n\n")
+	b.WriteString("#![allow(clippy::all, dead_code, unused_imports)]\n\n")
+	b.WriteString("/// What faketandem's own framing (pkg/protocol) makes of fixed messages.\n")
+	b.WriteString("pub struct GoldenFrame {\n")
+	b.WriteString("    pub name: &'static str,\n")
+	b.WriteString("    pub opcode: u8,\n")
+	b.WriteString("    pub tx_id: u8,\n")
+	b.WriteString("    pub cargo: &'static [u8],\n")
+	b.WriteString("    pub is_signed: bool,\n")
+	b.WriteString("    pub key: &'static [u8],\n")
+	b.WriteString("    pub since_reset: u32,\n")
+	b.WriteString("    pub chunk: usize,\n")
+	b.WriteString("    pub frames: &'static [u8],\n")
+	b.WriteString("    pub n_frames: usize,\n")
+	b.WriteString("}\n\n")
+
 	var rows bytes.Buffer
 	for _, c := range frameCases {
 		fragments, err := protocol.EncodeMessage(protocol.MessageSpec{
@@ -62,50 +72,44 @@ func goldenHeader() []byte {
 			flat = append(flat, byte(len(f)))
 			flat = append(flat, f...)
 		}
-		array(&b, "golden_td_cargo_"+c.name, c.cargo)
-		array(&b, "golden_td_key_"+c.name, c.key)
-		array(&b, "golden_td_frames_"+c.name, flat)
-		fmt.Fprintf(&rows, "    {\"%s\", %d, %d, golden_td_cargo_%s, %d, %v, golden_td_key_%s, %d, %dU, %d, golden_td_frames_%s, %d, %d},\n",
-			c.name, c.opcode, c.txID, c.name, len(c.cargo), c.signed, c.name, len(c.key), c.since, c.chunk, c.name, len(flat), len(fragments))
+		fmt.Fprintf(&rows,
+			"    GoldenFrame { name: %q, opcode: %d, tx_id: %d, cargo: &[%s], is_signed: %v, key: &[%s], since_reset: %d, chunk: %d, frames: &[%s], n_frames: %d },\n",
+			c.name, c.opcode, c.txID, rustBytes(c.cargo), c.signed, rustBytes(c.key), c.since, c.chunk, rustBytes(flat), len(fragments))
 	}
-	b.WriteString("static const golden_td_frame_t golden_td_frames[] = {\n")
+	b.WriteString("pub const GOLDEN_TD_FRAMES: &[GoldenFrame] = &[\n")
 	b.Write(rows.Bytes())
-	b.WriteString("};\n\n")
-	transcripts(&b)
+	b.WriteString("];\n\n")
+	rustTranscripts(&b)
 	return b.Bytes()
 }
 
-// transcripts writes each session as faketandem ran it: what was done to the
-// pump, and after each step what the pump did.
-func transcripts(b *bytes.Buffer) {
-	b.WriteString("/* Sessions as faketandem's emulator answered them (tools/tandemgen/sessions.go),\n" +
-		" * on a clock the script set. A step is something done to the pump (T: the\n" +
-		" * clock, in Unix ms; K: a tick; C: a connection at an MTU; S: a subscription;\n" +
-		" * W: a write; D: a disconnection; A: a session with this key; R: the\n" +
-		" * reservoir set, at_ms its milliunits; B: the battery, number its percent;\n" +
-		" * E: the pump raising a notification, chr its td_note_t, number its bit and\n" +
-		" * at_ms a malfunction's fault code; Y: the basal cycle on or off; V: at_ms\n" +
-		" * seconds, each the clock a second on and then a tick) or something\n" +
-		" * the pump did in answer to the step before (N: a notification; X: dropped\n" +
-		" * the phone). */\n")
-	b.WriteString("typedef struct {\n    char kind;\n    uint8_t chr;\n    uint16_t number;\n    int64_t at_ms;\n" +
-		"    const uint8_t *data;\n    size_t len;\n} golden_td_step_t;\n\n")
-	b.WriteString("typedef struct {\n    const char *name;\n    const golden_td_step_t *steps;\n    size_t n;\n} golden_td_session_t;\n\n")
+func rustTranscripts(b *bytes.Buffer) {
+	b.WriteString("pub struct GoldenStep {\n")
+	b.WriteString("    pub kind: char,\n")
+	b.WriteString("    pub chr: u8,\n")
+	b.WriteString("    pub number: u16,\n")
+	b.WriteString("    pub at_ms: i64,\n")
+	b.WriteString("    pub data: &'static [u8],\n")
+	b.WriteString("}\n\n")
+	b.WriteString("pub struct GoldenSession {\n")
+	b.WriteString("    pub name: &'static str,\n")
+	b.WriteString("    pub steps: &'static [GoldenStep],\n")
+	b.WriteString("}\n\n")
+
 	var index bytes.Buffer
 	for _, se := range sessions {
 		g := newGoPump(sessionStart)
 		steps := runSession(se, g)
 		g.close()
-		fmt.Fprintf(b, "static const golden_td_step_t golden_td_session_%s[] = {\n", se.name)
-		count := 0
+		constName := "GOLDEN_SESSION_" + snakeUpper(se.name)
+		fmt.Fprintf(b, "const %s: &[GoldenStep] = &[\n", constName)
 		line := func(kind byte, chr, number int, at int64, data []byte, note string) {
-			fmt.Fprintf(b, "    {'%c', %d, %d, %dLL, %s, %d},%s\n", kind, chr, number, at, literal(data), len(data), comment(note))
-			count++
+			fmt.Fprintf(b, "    GoldenStep { kind: '%c', chr: %d, number: %d, at_ms: %d, data: &[%s] },%s\n",
+				kind, chr, number, at, rustBytes(data), comment(note))
 		}
 		clock := int64(0)
 		for i := 0; i < len(steps); i++ {
 			st := steps[i]
-			// A run of seconds in which the pump did nothing is one step.
 			quiet := 0
 			for j := i; j+1 < len(steps) && quietSecond(steps[j], steps[j+1], clock+int64(quiet+1)*1000); j += 2 {
 				quiet++
@@ -130,48 +134,38 @@ func transcripts(b *bytes.Buffer) {
 				}
 			}
 		}
-		b.WriteString("};\n")
-		fmt.Fprintf(&index, "    {\"%s\", golden_td_session_%s, %d},\n", se.name, se.name, count)
+		b.WriteString("];\n\n")
+		fmt.Fprintf(&index, "    GoldenSession { name: %q, steps: %s },\n", se.name, constName)
 	}
-	b.WriteString("\nstatic const golden_td_session_t golden_td_sessions[] = {\n")
+	b.WriteString("pub const GOLDEN_TD_SESSIONS: &[GoldenSession] = &[\n")
 	b.Write(index.Bytes())
-	b.WriteString("};\n")
-	fmt.Fprintf(b, "\nstatic const uint8_t golden_td_session_key[%d] = {%s};\n", len(sessionKey), cBytes(sessionKey))
+	b.WriteString("];\n\n")
+	fmt.Fprintf(b, "pub const GOLDEN_TD_SESSION_KEY: [u8; %d] = [%s];\n", len(sessionKey), rustBytes(sessionKey))
 }
 
-// quietSecond reports whether two steps are the clock moved on to at (Unix
-// ms) and a tick, with the pump doing nothing at either.
+func snakeUpper(s string) string {
+	out := make([]byte, len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' {
+			c -= 'a' - 'A'
+		}
+		if (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			out[i] = c
+		} else {
+			out[i] = '_'
+		}
+	}
+	return string(out)
+}
+
 func quietSecond(clock, tick step, at int64) bool {
 	return clock.kind == 'T' && tick.kind == 'K' && clock.at.UnixMilli() == at && len(clock.events) == 0 && len(tick.events) == 0
-}
-
-func literal(p []byte) string {
-	if len(p) == 0 {
-		return "NULL"
-	}
-	return "(const uint8_t[]){" + cBytes(p) + "}"
 }
 
 func comment(note string) string {
 	if note == "" {
 		return ""
 	}
-	return " /* " + note + " */"
-}
-
-// array writes a byte array, with one zero element when empty, since C has no
-// empty arrays.
-func array(b *bytes.Buffer, name string, p []byte) {
-	if len(p) == 0 {
-		fmt.Fprintf(b, "static const uint8_t %s[1] = {0};\n", name)
-		return
-	}
-	fmt.Fprintf(b, "static const uint8_t %s[%d] = {", name, len(p))
-	for i, v := range p {
-		if i%16 == 0 {
-			b.WriteString("\n    ")
-		}
-		fmt.Fprintf(b, "0x%02x,", v)
-	}
-	b.WriteString("\n};\n")
+	return " // " + note
 }

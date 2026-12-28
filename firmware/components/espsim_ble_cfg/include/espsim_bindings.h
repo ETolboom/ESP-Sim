@@ -1,0 +1,26 @@
+/* Extra headers exposed to esp-idf-sys bindgen for ESP-Sim.
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+#pragma once
+
+#include "driver/i2c_master.h"
+#include "driver/usb_serial_jtag.h"
+#include "esp_app_desc.h"
+#include "esp_heap_caps.h"
+#include "esp_http_server.h"
+#include "esp_image_format.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_netif.h"
+#include "esp_netif_sntp.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "host/ble_hs.h"
+#include "host/util/util.h"
+#include "nimble/nimble_port.h"
+#include "nimble/nimble_port_freertos.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include "services/gatt/ble_svc_gatt.h"

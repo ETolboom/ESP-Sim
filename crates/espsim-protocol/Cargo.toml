@@ -1,0 +1,11 @@
+[package]
+name = "espsim-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared JSON-Lines USB serial protocol, capabilities schema, and command routes for ESP-Sim"
+
+[dependencies]
+espsim-core = { path = "../espsim-core", features = ["serde"] }
+serde = { workspace = true, features = ["alloc"] }
+serde_json = { workspace = true }

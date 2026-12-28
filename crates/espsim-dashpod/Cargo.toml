@@ -1,0 +1,13 @@
+[package]
+name = "espsim-dashpod"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Portable no_std Omnipod DASH and Omnipod 5 pod simulator core"
+
+[features]
+default = ["o5"]
+o5 = []
+
+[dependencies]
+espsim-crypto = { path = "../espsim-crypto" }

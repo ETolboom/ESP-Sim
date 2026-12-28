@@ -1,0 +1,53 @@
+# Flash size and partition table are per chip: sdkconfig.defaults.esp32s3
+# (8 MB) and sdkconfig.defaults.esp32c3 (4 MB). Both have two app slots:
+# firmware over Wi-Fi at /ota, rolled back by the bootloader if it does not
+# stay up.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Bluetooth: NimBLE, peripheral only. Two devices (pod and CGM), each its own
+# advertising set, each with its own connection to the phone.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
+CONFIG_BT_NIMBLE_50_FEATURE_SUPPORT=y
+CONFIG_BT_NIMBLE_EXT_ADV=y
+CONFIG_BT_NIMBLE_MAX_EXT_ADV_INSTANCES=2
+# The YpsoPump bonds: keep the keys across restarts
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+# The YpsoPump keeps 5 bonded devices; the CGM's phones need room too.
+CONFIG_BT_NIMBLE_MAX_BONDS=10
+CONFIG_BT_NIMBLE_MAX_CCCDS=40
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=251
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=24
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME=" :: Fake POD ::"
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
+# Answer a central's ATT requests and pairing as they come, from the moment
+# the link is up: with this on, NimBLE held them until its connect event and
+# dropped them when the central's features read failed (an nRF52840's MTU
+# request was never answered). main/ble.c takes each link up early instead.
+CONFIG_BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT=n
+# The pump's and the CGMs' protocols run in the host task's callbacks (GATT
+# access, GAP events). At 4096 a plain G6 link left 192 bytes of it unused
+# (bench 2026-12-11), and the CareSens Air does more there.
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192
+
+# Wi-Fi alongside Bluetooth, for the control panel
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=20480
+# The event loop's task switches the Wi-Fi over (main/panel.c) and logs it;
+# the default is 2304.
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=3072
+
+# The YpsoPump: XChaCha20-Poly1305 on the pump's traffic
+CONFIG_MBEDTLS_CHACHA20_C=y
+CONFIG_MBEDTLS_POLY1305_C=y
+CONFIG_MBEDTLS_CHACHAPOLY_C=y

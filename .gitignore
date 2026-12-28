@@ -17,3 +17,8 @@ test/host/tandem_tests.dSYM/
 test/host/tandem_stdio
 test/host/wifi_tests
 test/host/wifi_tests.dSYM/
+/target/
+/firmware/target/
+/firmware/.embuild/
+espsim.local.toml
+*.generated.sdkconfig

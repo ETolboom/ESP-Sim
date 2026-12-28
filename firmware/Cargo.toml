@@ -1,0 +1,68 @@
+[package]
+name = "espsim-firmware"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "ESP-Sim Rust firmware for ESP32-S3 and ESP32-C3 (ESP-IDF v5.5)"
+
+[features]
+default = [
+    "esp32s3",
+    "pump-dash",
+    "pump-o5",
+    "pump-ypso",
+    "pump-medtrum",
+    "pump-tandem",
+    "cgm-dexcom",
+    "cgm-person",
+    "cgm-air",
+    "usb-control",
+]
+esp32s3 = []
+esp32c3 = []
+pump-dash = ["dep:espsim-dashpod"]
+pump-o5 = ["pump-dash", "espsim-dashpod/o5"]
+pump-ypso = ["dep:espsim-ypso"]
+pump-medtrum = ["dep:espsim-medtrum"]
+pump-tandem = ["dep:espsim-tandem"]
+cgm-dexcom = ["dep:espsim-cgm", "espsim-cgm/dexcom"]
+cgm-person = ["cgm-dexcom", "espsim-cgm/person"]
+cgm-air = ["dep:espsim-cgm", "espsim-cgm/air"]
+cgm-air-replay = ["cgm-air", "espsim-cgm/air-replay"]
+display = []
+usb-control = []
+
+[dependencies]
+esp-idf-sys = { version = "0.36", features = ["binstart"] }
+espsim-core = { path = "../crates/espsim-core" }
+espsim-crypto = { path = "../crates/espsim-crypto" }
+espsim-protocol = { path = "../crates/espsim-protocol" }
+espsim-dashpod = { path = "../crates/espsim-dashpod", optional = true }
+espsim-ypso = { path = "../crates/espsim-ypso", optional = true }
+espsim-medtrum = { path = "../crates/espsim-medtrum", optional = true }
+espsim-tandem = { path = "../crates/espsim-tandem", optional = true }
+espsim-cgm = { path = "../crates/espsim-cgm", optional = true }
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1.0", default-features = false, features = ["alloc"] }
+log = "0.4"
+
+[build-dependencies]
+embuild = "0.33"
+flate2 = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+
+[profile.dev]
+debug = true
+opt-level = "z"
+
+[[package.metadata.esp-idf-sys.extra_components]]
+component_dirs = ["components/espsim_ble_cfg"]
+bindings_header = "components/espsim_ble_cfg/include/espsim_bindings.h"
+bindings_module = "espsim_ffi"
+
+[package.metadata.esp-idf-sys]
+esp_idf_version = "v5.5"

@@ -1,0 +1,16 @@
+[package]
+name = "espsim-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive TUI and CLI configurator for ESP-Sim firmware builds"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+crossterm = { workspace = true }
+espsim-core = { path = "../../crates/espsim-core", features = ["serde"] }
+ratatui = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+toml = { workspace = true }

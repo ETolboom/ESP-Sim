@@ -1,0 +1,16 @@
+[package]
+name = "espsim-crypto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared no_std cryptographic and CRC primitives for ESP-Sim"
+
+[dependencies]
+aes = { workspace = true }
+aes-gcm = { workspace = true }
+chacha20poly1305 = { workspace = true }
+hmac = { workspace = true }
+p256 = { workspace = true }
+pbkdf2 = { workspace = true }
+rand_core = { workspace = true }
+sha2 = { workspace = true }

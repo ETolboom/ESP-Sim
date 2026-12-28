@@ -1,0 +1,12 @@
+[package]
+name = "espsim-medtrum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Portable no_std Medtrum Nano patch simulator core"
+
+[features]
+default = ["alloc"]
+alloc = []
+
+[dependencies]

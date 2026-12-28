@@ -1,0 +1,19 @@
+[package]
+name = "espsim-tandem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure no_std Tandem Mobi pump protocol simulator"
+
+[features]
+default = []
+std = []
+
+[dependencies]
+espsim-crypto = { path = "../espsim-crypto" }
+libm = { workspace = true }
+
+[[bin]]
+name = "tandem_stdio"
+path = "src/bin/tandem_stdio.rs"
+required-features = ["std"]
