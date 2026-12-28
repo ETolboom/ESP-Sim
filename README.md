@@ -522,12 +522,14 @@ serial is made up (`ZZSIM` and 7 digits unless you type one) and is not a real
 sensor's; the 6-digit PIN is random unless you set it. The panel shows both.
 
 Like a real sensor, it advertises in a **burst once a minute**: about 5
-seconds, at the same second of every minute (fixed per simulated sensor, shown
-in the panel), and not at all while a link is up. A real sensor did this on
-the bench (a worn sensor scanned from a Mac for 45 minutes: a 4.2-4.9 s
+seconds, at the same second of every minute (the second its records are made
+at, shown in the panel), and not at all while a link is up. A real sensor did
+this on the bench (a worn sensor scanned from a Mac for 45 minutes: a 4.2-4.9 s
 connectable burst each minute, within a quarter of a second of the same
-second). An app that connects only when it likes will miss most bursts, as it
-would with the real sensor. The sim's clock ticks once a second, so its burst
+second, and its records fell on that second, the burst about half a second
+after). So a new record can be read in the burst of the minute it is made in,
+a few seconds old. An app that connects only when it likes will miss most
+bursts, as it would with the real sensor. The sim's clock ticks once a second, so its burst
 edges are a second apart, not a quarter of one. Untick *Advertise as the
 sensor* to advertise whenever there is room for a link, as before.
 

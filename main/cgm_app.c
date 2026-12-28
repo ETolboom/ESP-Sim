@@ -577,6 +577,11 @@ const char *cgm_app_command(const char *body)
                 cgm.st.next_n = 0;
                 cgm.st.n_hist = 0;
                 store_save_cgm(NULL, &cgm.st);
+            } else if (cgm.st.activated != air.st.activated) {
+                /* One clock here too: a record is made on the second it is
+                 * stamped with, which is the second the burst starts at. */
+                cgm.st.activated = cgm.st.session_start = air.st.activated;
+                store_save_cgm(NULL, &cgm.st);
             }
             air_set_on(&air, true);
             xSemaphoreGive(mu);

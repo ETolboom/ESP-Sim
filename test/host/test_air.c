@@ -374,6 +374,26 @@ static void test_burst(void)
     int sec = air_burst_second(&A.st);
     CHECK(sec >= 0 && sec < AIR_BURST_PERIOD);
     CHECK(air_burst_second(&st) == sec); /* fixed per sensor */
+    /* The burst's second is the second the records are made at: a record made
+     * on its tick is in the store when that minute's burst begins, and its
+     * time is the burst's first second (the sensor's clock set, as an app's
+     * time sync leaves it). */
+    CHECK(sec == (int)(A.st.activated % AIR_BURST_PERIOD));
+    A.st.clock_synced = true;
+    for (uint32_t seq = 1; seq <= 3; seq++) {
+        af.now = A.st.activated + (int64_t)(seq - 1) * 300;
+        air_add_reading(&A, seq, 120); /* the glucose model's reading, due now */
+        air_tick(&A);
+        CHECK(af.advertising);
+        CHECK(A.st.n_rec == seq && A.st.rec[seq - 1].t == (uint32_t)af.now);
+        af.now--; /* and not a second before it */
+        air_tick(&A);
+        CHECK(!af.advertising);
+    }
+    /* Another start, another second: not a property of the address. */
+    air_state_t later = A.st;
+    later.activated += 17;
+    CHECK(air_burst_second(&later) == (sec + 17) % AIR_BURST_PERIOD);
     /* Start just after a burst: two minutes give two bursts of 5 ticks. */
     af.now = 1700000040 - (1700000040 % 60) + sec + AIR_BURST_LEN;
     int on_ticks = 0, starts = 0;

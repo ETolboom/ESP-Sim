@@ -357,11 +357,11 @@ static bool session_over(const air_t *a)
 
 int air_burst_second(const air_state_t *st)
 {
-    unsigned h = 0;
-    for (int i = 0; i < 6; i++) {
-        h = h * 31u + st->addr[i];
-    }
-    return (int)(h % AIR_BURST_PERIOD);
+    /* The second its records are made at (air.c's store: the start plus a
+     * whole number of 5 minutes), so a record is there when its minute's
+     * burst begins. */
+    int64_t s = st->activated % AIR_BURST_PERIOD;
+    return (int)(s < 0 ? s + AIR_BURST_PERIOD : s);
 }
 
 /* Inside this sensor's advertising burst at now (s), or not in burst mode. */
