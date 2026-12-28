@@ -93,3 +93,98 @@ Each request echoes its `id`:
 ### Supported USB commands
 
 `hello`, `capabilities`, `status` / `pod.status`, `pod.command`, `ypso.status`, `ypso.command`, `patch.status`, `patch.command`, `patch.log`, `tandem.status`, `tandem.command`, `cgm.status`, `cgm.command`, `settings.status`, `settings.wifi` / `wifi.set`, `settings.forget` / `forget`, `settings.reboot` / `reboot`, `settings.pump`, `tz.get`, `tz.set`, `log`.
+
+### Transport Notes for Scripts & Agents
+
+- **USB Serial/JTAG (`115200 8N1`):** send `{"id":1,"cmd":"hello"}\n` first to verify connectivity, `capabilities.pumps`, and the exact `commands` list. Once `hello` is received, firmware log lines are wrapped as unsolicited `{"ev":"log","line":"..."}` JSON events interleaved with replies — **always match replies by `"id"`**.
+- **Reboots & USB re-enumeration:** `settings.pump`, `settings.reboot`, `settings.wifi`, and `settings.forget` trigger an `esp_restart()` after ~1 s. The USB Serial/JTAG port drops and re-enumerates; wait ~4–5 s and retry opening the port.
+- **HTTP limits & encoding:** `POST` command bodies are capped at `512` bytes (except `POST /ota`). HTML pages are gzip-compressed (`curl --compressed`). Prefer `GET /capabilities` over hardcoding compiled devices.
+- **Extensibility:** additional simulators compiled into newer builds advertise themselves dynamically in `capabilities.pumps` and `hello.commands`.
+
+### Minimal Python USB JSON-Lines Client
+
+```python
+import json, time, serial
+
+def open_port(port, timeout=15):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            return serial.Serial(port, 115200, timeout=0.3)
+        except Exception:
+            time.sleep(0.3)
+    raise RuntimeError(f"Could not open {port}")
+
+def rpc(ser, req_id, cmd, params=None, timeout=6.0):
+    msg = {"id": req_id, "cmd": cmd}
+    if params is not None:
+        msg["params"] = params
+    ser.write((json.dumps(msg) + "\n").encode("utf-8"))
+    ser.flush()
+    end = time.time() + timeout
+    while time.time() < end:
+        line = ser.readline().decode("utf-8", "replace").strip()
+        if line.startswith("{"):
+            obj = json.loads(line)
+            if obj.get("id") == req_id:
+                return obj
+    raise TimeoutError(f"No reply for id={req_id} cmd={cmd}")
+```
+
+### Command Payload Reference
+
+All HTTP `POST` routes and USB `*.command` calls accept the JSON object below (on USB, pass it as `"params"`).
+
+- **Pump switching** (`POST /settings/pump` or USB `settings.pump`):
+  - `{"command":"pumpSelect","pump":0,"podType":0|1}` (Omnipod DASH = `0`, Omnipod 5 = `1`)
+  - `{"command":"pumpSelect","pump":1,"fw":0..4,"fresh":false}` (YpsoPump)
+  - `{"command":"pumpSelect","pump":2}` (Medtrum Nano)
+  - `{"command":"pumpSelect","pump":3}` (Tandem Mobi)
+- **Omnipod** (`POST /command` / `pod.command`):
+  - `changeReservoir`: `{"command":"changeReservoir","value":0..200}`
+  - `setActiveTime`: `{"command":"setActiveTime","value":<minutes>}`
+  - `setAlerts`: `{"command":"setAlerts","value":<bitmask>}`
+  - `setFault`: `{"command":"setFault","value":<code|0>}` (`0` clears)
+  - `crashNextCommand`: `{"command":"crashNextCommand","beforeProcessing":true|false}`
+  - `setPodType`: `{"command":"setPodType","value":0|1}`
+  - `resetPod`: `{"command":"resetPod"}`
+- **YpsoPump** (`POST /ypso` / `ypso.command`):
+  - `ypsoReservoir`: `{"command":"ypsoReservoir","hundredths":-1..30000}` (`-1` = no cartridge)
+  - `ypsoCartridge` / `ypsoPrimeLine` / `ypsoFillCannula`: `{"command":"...","hundredths":1..30000}`
+  - `ypsoBattery`: `{"command":"ypsoBattery","level":0..6}` (`0..5` = 0–100%, `6` = invalid)
+  - `ypsoSuspend`: `{"command":"ypsoSuspend","on":true|false}`
+  - `ypsoOpen`: `{"command":"ypsoOpen","on":true|false}`
+  - `ypsoReboot`: `{"command":"ypsoReboot"}`
+  - `ypsoForgetBonds`: `{"command":"ypsoForgetBonds"}`
+- **Medtrum Nano** (`POST /patch` / `patch.command`):
+  - `medtrumSetSerial`: `{"command":"medtrumSetSerial","sn":"4A12D828"}` (8 hex digits)
+  - `medtrumNewSerial`: `{"command":"medtrumNewSerial"}`
+  - `medtrumSetModel`: `{"command":"medtrumSetModel","units":200|300}`
+  - `medtrumSetReservoir`: `{"command":"medtrumSetReservoir","units":0..300}`
+  - `medtrumSetState`: `{"command":"medtrumSetState","state":0..255}`
+  - `medtrumSetFault`: `{"command":"medtrumSetFault","state":0..255}`
+  - `medtrumCrash`: `{"command":"medtrumCrash"}`
+  - `medtrumReset`: `{"command":"medtrumReset"}`
+- **Tandem Mobi** (`POST /tandem` / `tandem.command`):
+  - `tandemPairingCode`: `{"command":"tandemPairingCode","code":"123456"}`
+  - `tandemPairingState`: `{"command":"tandemPairingState","state":0..3}`
+  - `tandemForget`: `{"command":"tandemForget"}`
+  - `tandemNew`: `{"command":"tandemNew"}`
+  - `tandemReservoir`: `{"command":"tandemReservoir","units":0..300}`
+  - `tandemBattery`: `{"command":"tandemBattery","percent":0..100}`
+  - `tandemBasalCycle`: `{"command":"tandemBasalCycle","on":true|false}`
+  - `tandemRaise`: `{"command":"tandemRaise","category":1..5,"bit":0..63,"fault":0}`
+  - `tandemCartridgeInsert`: `{"command":"tandemCartridgeInsert","units":<float>}`
+  - `tandemFillButton`: `{"command":"tandemFillButton","down":true|false}`
+- **CGM & CareSens Air** (`POST /cgm/command` / `cgm.command`):
+  - `cgmNew`: `{"command":"cgmNew","kind":0|6|7|10}` (optional `id` for G6, `serial`/`pin`/`replay`/`ahead` for Air)
+  - `cgmGlucose`: `{"command":"cgmGlucose","glucose":40..400,"trend":-50..50}`
+  - `cgmState`: `{"command":"cgmState","state":0..255}`
+  - `cgmSignalLoss`: `{"command":"cgmSignalLoss","on":true|false}`
+  - `cgmPattern`: `{"command":"cgmPattern","pattern":0|1,"source":0|1,"isf":0..400,"icr":0..100,"basalNeed":0..500}`
+  - `cgmEat`: `{"command":"cgmEat","grams":1..200}`
+  - `cgmExercise`: `{"command":"cgmExercise","minutes":5..240}`
+  - `cgmAnubis`: `{"command":"cgmAnubis","on":true|false}`
+  - `cgmBattery`: `{"command":"cgmBattery","level":0..2}`
+  - `cgmForceAdvertise`, `cgmStopAdvertise`, `cgmForceReading`, `cgmSkipWarmup`
+  - CareSens Air: `airPin` (`pin`), `airRules` (`deviceChanges`, `maxConns`, `refusePrevious`, `sameRepairCounts`), `airBehaviour` (`sw` 13..15, `handshakeResult` 0..3, `acceptStart`, `acceptTime`, `pushHeld`), `airSwitches` (`gap`, `crcError`, `ended`), `airKey` (`key` — 32 chars or 64 hex, empty clears), `airHangUp` (`on`), `airBurst` (`on`), `airForgetBond` (`resetChanges`), `airReset`.
