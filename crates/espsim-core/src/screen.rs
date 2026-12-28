@@ -258,11 +258,11 @@ pub fn screen_render(fb: &mut [u8; SCREEN_BYTES], info: &ScreenInfo, ms: u32) {
         draw_line(fb, LINE2_Y, b"starting", t);
     } else {
         let mut names = FixedStr::<26>::new();
-        for i in 0..count {
+        for (i, sim) in info.sims.iter().take(count).enumerate() {
             if i > 0 {
                 names.push_bytes(b"+");
             }
-            names.push_bytes(info.sims[i].name.as_bytes());
+            names.push_bytes(sim.name.as_bytes());
         }
         draw_line(fb, LINE2_Y, names.as_bytes(), t);
     }

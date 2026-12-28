@@ -521,8 +521,7 @@ fn step(c: &mut Cgm, io: &mut dyn CgmIo, minute: i64) {
         }
     }
 
-    for i in 0..CGM_MEALS {
-        let m = c.st.person.meals[i];
+    for m in &c.st.person.meals {
         if m.grams != 0 && m.t > t - 60 && m.t <= t {
             io.log(&format!(
                 "the person eats {} ({} g of carbohydrate)",
@@ -570,8 +569,7 @@ fn step(c: &mut Cgm, io: &mut dyn CgmIo, minute: i64) {
     }
 
     let mut carbs = 0.0f32;
-    for i in 0..CGM_MEALS {
-        let m = p.meals[i];
+    for m in &p.meals {
         if m.grams != 0 && t >= m.t {
             let age = (t - m.t) as f32 / 60.0 - f32::from(m.delay);
             if age < 3.0 * f32::from(m.absorb) {

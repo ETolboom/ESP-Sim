@@ -69,6 +69,22 @@ jobs:
           name: firmware-${{ matrix.mcu }}
           path: firmware/espsim-${{ matrix.mcu }}.bin
 
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      # The firmware is outside the workspace. It is only format-checked here:
+      # linting it takes Espressif's toolchain and an ESP-IDF build.
+      - run: cargo fmt --check
+        working-directory: firmware
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
   host-tests:
     name: Host tests
     runs-on: ubuntu-latest

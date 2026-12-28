@@ -774,10 +774,10 @@ fn test_sensor_info() {
         assert_eq!(io.sent[i].2.len(), 2 + usize::from(sz));
     }
     let mut got = Vec::new();
-    for i in 0..5 {
-        assert_eq!(io.sent[i].2[0], 0xc2);
-        assert_eq!(io.sent[i].2[1], if i == 0 { 1 } else { 2 });
-        got.extend_from_slice(&io.sent[i].2[2..]);
+    for (i, sent) in io.sent[..5].iter().enumerate() {
+        assert_eq!(sent.2[0], 0xc2);
+        assert_eq!(sent.2[1], if i == 0 { 1 } else { 2 });
+        got.extend_from_slice(&sent.2[2..]);
     }
     assert_eq!(&io.sent[5].2[..2], &[0xc2, 0x03]);
     let mut want = [0u8; AIR_INFO_LEN];
@@ -794,9 +794,9 @@ fn test_sensor_info() {
     write(&mut a, &mut io, 0, AirChr::Control, "c201");
     svc(&mut a, &mut io, 20);
     got.clear();
-    for i in 0..(io.sent.len() - 1) {
-        assert!(io.sent[i].2.len() <= 97);
-        got.extend_from_slice(&io.sent[i].2[2..]);
+    for sent in &io.sent[..io.sent.len() - 1] {
+        assert!(sent.2.len() <= 97);
+        got.extend_from_slice(&sent.2[2..]);
     }
     assert_eq!(got.len(), AIR_INFO_LEN);
     assert_eq!(io.sent.len(), 11);
@@ -1137,8 +1137,8 @@ fn test_replay() {
     write(&mut a, &mut io, 0, AirChr::Control, "c201");
     drain(&mut a, &mut io);
     let mut core = Vec::new();
-    for i in 0..3 {
-        core.extend_from_slice(&io.sent[i].2[2..]);
+    for sent in &io.sent[..3] {
+        core.extend_from_slice(&sent.2[2..]);
     }
     assert_eq!(core.as_slice(), r.info);
     let mut blob = [0u8; AIR_INFO_LEN];

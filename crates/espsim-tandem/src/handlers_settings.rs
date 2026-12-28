@@ -30,12 +30,11 @@ pub fn is_settings_handler(id: TdMsg) -> bool {
 }
 
 fn collides(idp: &TdIdpProfile, start_minute: u16, except: Option<usize>) -> bool {
-    for i in 0..usize::from(idp.n_segments) {
-        if except != Some(i) && idp.segments[i].start_minute == start_minute {
-            return true;
-        }
-    }
-    false
+    idp.segments
+        .iter()
+        .take(usize::from(idp.n_segments))
+        .enumerate()
+        .any(|(i, s)| except != Some(i) && s.start_minute == start_minute)
 }
 
 fn apply_segment(idp: &mut TdIdpProfile, op: u8, index: usize, seg: TdIdpSegment) -> i8 {
@@ -158,9 +157,14 @@ impl TandemPump {
                     return Some(true);
                 }
                 let mut id = 1u8;
-                for i in 0..usize::from(self.st.n_profiles) {
-                    if self.st.profiles[i].id >= id {
-                        id = self.st.profiles[i].id + 1;
+                for p in self
+                    .st
+                    .profiles
+                    .iter()
+                    .take(usize::from(self.st.n_profiles))
+                {
+                    if p.id >= id {
+                        id = p.id + 1;
                     }
                 }
                 let source = if rq.cargo[33] == 0xff {

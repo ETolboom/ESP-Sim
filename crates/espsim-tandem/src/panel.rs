@@ -98,8 +98,8 @@ impl TandemPump {
         if res.is_err() {
             return 0;
         }
-        for i in 0..usize::from(self.st.n_alerts) {
-            let a = &self.st.alerts[i];
+        let standing = self.st.alerts.iter().take(usize::from(self.st.n_alerts));
+        for (i, a) in standing.enumerate() {
             if write!(
                 w,
                 "{}{{\"category\":{},\"bit\":{}}}",

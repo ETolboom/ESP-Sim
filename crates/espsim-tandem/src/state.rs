@@ -379,12 +379,10 @@ impl TandemState {
         {
             return false;
         }
-        for i in 0..usize::from(self.n_profiles) {
-            if usize::from(self.profiles[i].n_segments) > TD_IDP_SEGMENTS_MAX {
-                return false;
-            }
-        }
-        true
+        self.profiles
+            .iter()
+            .take(usize::from(self.n_profiles))
+            .all(|p| usize::from(p.n_segments) <= TD_IDP_SEGMENTS_MAX)
     }
 
     pub fn serial_str(&self) -> &str {
@@ -679,8 +677,7 @@ impl TandemPump {
     pub fn note_bits(&self, category: TdNote) -> u64 {
         let cat = category as u8;
         let mut mask = 0u64;
-        for i in 0..usize::from(self.st.n_alerts) {
-            let a = &self.st.alerts[i];
+        for a in self.st.alerts.iter().take(usize::from(self.st.n_alerts)) {
             if a.category == cat && a.bit < 64 {
                 mask |= 1u64 << a.bit;
             }
@@ -690,13 +687,12 @@ impl TandemPump {
 
     fn standing(&self, category: TdNote, bit: u8) -> Option<TdAlert> {
         let cat = category as u8;
-        for i in 0..usize::from(self.st.n_alerts) {
-            let a = self.st.alerts[i];
-            if a.category == cat && a.bit == bit {
-                return Some(a);
-            }
-        }
-        None
+        self.st
+            .alerts
+            .iter()
+            .take(usize::from(self.st.n_alerts))
+            .find(|a| a.category == cat && a.bit == bit)
+            .copied()
     }
 
     pub fn note_highest(&self) -> Option<TdAlert> {
@@ -823,8 +819,11 @@ impl TandemPump {
             iob_type: i32::from(self.st.closed_loop),
             ..TdIob::default()
         };
-        for i in 0..usize::from(self.n_iob_boluses) {
-            let d = &self.iob_boluses[i];
+        for d in self
+            .iob_boluses
+            .iter()
+            .take(usize::from(self.n_iob_boluses))
+        {
             let left = Self::dose_remaining(d, now, duration);
             if left > 0.0 {
                 r.mudaliar += left;
@@ -836,8 +835,9 @@ impl TandemPump {
             }
             r.swan6hr += Self::dose_remaining(d, now, Self::SWAN_MS);
         }
-        for i in 0..usize::from(self.n_iob_deviations) {
-            r.swan6hr += Self::dose_remaining(&self.iob_deviations[i], now, Self::SWAN_MS);
+        let deviations = self.iob_deviations.iter();
+        for d in deviations.take(usize::from(self.n_iob_deviations)) {
+            r.swan6hr += Self::dose_remaining(d, now, Self::SWAN_MS);
         }
         if r.swan6hr <= 0.0 || r.swan6hr.is_nan() {
             r.swan6hr = 0.0;

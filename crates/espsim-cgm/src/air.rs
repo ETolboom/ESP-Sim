@@ -1140,8 +1140,8 @@ impl<'a> Air<'a> {
             let old = self.st.peer;
             self.remember_previous(&old);
             io.forget_bond(&old);
-            for c in 0..AIR_CONNS {
-                if c != conn && self.conn[c].used && self.conn[c].encrypted {
+            for (c, other) in self.conn.iter().enumerate() {
+                if c != conn && other.used && other.encrypted {
                     io.disconnect(c);
                 }
             }
@@ -1434,8 +1434,8 @@ impl<'a> Air<'a> {
     }
 
     fn hang_up_all(&mut self, io: &mut dyn AirIo) {
-        for c in 0..AIR_CONNS {
-            if self.conn[c].used {
+        for (c, link) in self.conn.iter().enumerate() {
+            if link.used {
                 io.disconnect(c);
             }
         }
@@ -1605,8 +1605,8 @@ impl<'a> Air<'a> {
     }
 
     pub fn reset(&mut self, io: &mut dyn AirIo) {
-        for c in 0..AIR_CONNS {
-            if self.conn[c].used {
+        for (c, link) in self.conn.iter().enumerate() {
+            if link.used {
                 self.send(io, c, AirChr::Control, &[0xcd, 0x02]);
             }
         }

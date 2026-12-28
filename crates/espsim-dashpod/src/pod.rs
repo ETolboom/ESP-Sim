@@ -196,9 +196,9 @@ fn write_setup<L: DashStateLock>(lock: &L, io: &mut dyn DashIo, m: &DashMsg) -> 
 
 fn clear_alerts(st: &mut DashState, mask: u8) {
     st.alerts &= !mask;
-    for i in 0..8 {
+    for (i, time) in st.trigger_times.iter_mut().enumerate() {
         if (mask & (1u8 << i)) != 0 {
-            st.trigger_times[i] = 0;
+            *time = 0;
         }
     }
 }
@@ -748,9 +748,9 @@ pub fn dash_pod_set_alerts<L: DashStateLock>(lock: &L, io: &mut dyn DashPanelIo,
     lock.with_state(|sh| {
         sh.st.alerts = mask;
         let m = minutes_active(&sh.st, now);
-        for i in 0..8 {
+        for (i, time) in sh.st.trigger_times.iter_mut().enumerate() {
             if (mask & (1u8 << i)) != 0 {
-                sh.st.trigger_times[i] = m;
+                *time = m;
             }
         }
         save_locked(sh, io);
