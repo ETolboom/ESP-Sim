@@ -10,101 +10,92 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # The ESP-IDF the README names. The firmware builds in Espressif's image of
-  # it; the host tests take mbedTLS from the same tag.
-  IDF_VERSION: v5.5.6
-
 jobs:
   firmware:
     name: Firmware (${{ matrix.chip }})
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.5.6
     strategy:
       fail-fast: false
       matrix:
         include:
           - chip: ESP32-S3
-            target: esp32s3
-            dir: build
+            mcu: esp32s3
+            target: xtensa-esp32s3-espidf
+            partitions: partitions.csv
+            features: ""
           - chip: ESP32-C3
-            target: esp32c3
-            dir: build-c3
+            mcu: esp32c3
+            target: riscv32imc-esp-espidf
+            partitions: partitions_4mb.csv
+            # The README's set for a 4 MB ESP32-C3.
+            features: >-
+              --no-default-features
+              --features esp32c3,pump-dash,pump-o5,cgm-dexcom,cgm-person,display,usb-control
     steps:
       - uses: actions/checkout@v4
+      - name: Build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libudev-dev
+      - name: Espressif's Rust toolchain
+        uses: esp-rs/xtensa-toolchain@v1.5
+        with:
+          default: true
+          ldproxy: true
+          buildtargets: esp32s3,esp32c3
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: espflash
+      # ESP-IDF and its compilers, which esp-idf-sys installs here.
+      - uses: actions/cache@v4
+        with:
+          path: firmware/.embuild
+          key: embuild-${{ matrix.mcu }}-${{ hashFiles('firmware/Cargo.lock') }}
       - name: Build
-        shell: bash
+        working-directory: firmware
+        env:
+          MCU: ${{ matrix.mcu }}
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          . "$IDF_PATH/export.sh"
-          idf.py -B ${{ matrix.dir }} -D SDKCONFIG=${{ matrix.dir }}/sdkconfig set-target ${{ matrix.target }}
-          idf.py -B ${{ matrix.dir }} -D SDKCONFIG=${{ matrix.dir }}/sdkconfig build
-      - name: Size
-        shell: bash
+          export ESP_IDF_SDKCONFIG_DEFAULTS="$PWD/sdkconfig.defaults;$PWD/sdkconfig.defaults.$MCU"
+          cargo +esp build --release --locked --target ${{ matrix.target }} ${{ matrix.features }}
+      # What /ota takes.
+      - name: Application image
+        working-directory: firmware
         run: |
-          . "$IDF_PATH/export.sh"
-          idf.py -B ${{ matrix.dir }} -D SDKCONFIG=${{ matrix.dir }}/sdkconfig size
-      # What /ota takes, and what a USB flash of a new board needs with it.
+          espflash save-image --chip ${{ matrix.mcu }} --partition-table ${{ matrix.partitions }} \
+            target/${{ matrix.target }}/release/espsim-firmware espsim-${{ matrix.mcu }}.bin
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware-${{ matrix.target }}
-          path: |
-            ${{ matrix.dir }}/esp_sim_dash.bin
-            ${{ matrix.dir }}/bootloader/bootloader.bin
-            ${{ matrix.dir }}/partition_table/partition-table.bin
-            ${{ matrix.dir }}/ota_data_initial.bin
-            ${{ matrix.dir }}/flash_args
+          name: firmware-${{ matrix.mcu }}
+          path: firmware/espsim-${{ matrix.mcu }}.bin
 
   host-tests:
     name: Host tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: mbedTLS, from ESP-IDF's copy
-        run: |
-          git clone -q --depth 1 --branch "$IDF_VERSION" https://github.com/espressif/esp-idf "$RUNNER_TEMP/esp-idf"
-          git -C "$RUNNER_TEMP/esp-idf" submodule update -q --init --depth 1 --recursive components/mbedtls/mbedtls
-          echo "IDF_PATH=$RUNNER_TEMP/esp-idf" >> "$GITHUB_ENV"
-      - name: Pod, CGM and YpsoPump
-        run: make -C test/host
-      - name: Medtrum
-        run: make -C test/host medtrum
-      - name: Tandem
-        run: make -C test/host tandem
-      - name: Captive portal
-        run: make -C test/host portal
-      - name: DNS
-        run: make -C test/host dns
-      - name: Bonds
-        run: make -C test/host bonds
-      - name: Advertising watch
-        run: make -C test/host radio
-      - name: Wi-Fi fallback
-        run: make -C test/host wifi
-      - name: Status screen
-        run: make -C test/host screen
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
 
   tandem-against-faketandem:
     name: Tandem pump against faketandem
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-go@v5
         with:
           go-version: stable
           cache: false
-      - name: mbedTLS, from ESP-IDF's copy
-        run: |
-          git clone -q --depth 1 --branch "$IDF_VERSION" https://github.com/espressif/esp-idf "$RUNNER_TEMP/esp-idf"
-          git -C "$RUNNER_TEMP/esp-idf" submodule update -q --init --depth 1 --recursive components/mbedtls/mbedtls
-          echo "IDF_PATH=$RUNNER_TEMP/esp-idf" >> "$GITHUB_ENV"
       # The codec and the recorded sessions are generated from the faketandem
       # commit gen.sh names: what is checked in has to be what that gives.
       - name: The generated files are current
         run: |
           tools/tandemgen/gen.sh
-          git diff --exit-code -- components/tandemsim test/host
-      # faketandem's own client pairs with the C pump, and both pumps answer
-      # every session alike.
-      - name: The C pump answers as faketandem does
-        run: tools/tandemgen/gen.sh -check
+          git diff --exit-code -- crates/espsim-tandem
+      # faketandem's own client pairs with the simulated pump, and both pumps
+      # answer every session alike. gen.sh builds with --offline.
+      - name: The simulated pump answers as faketandem does
+        run: |
+          cargo fetch --locked
+          tools/tandemgen/gen.sh -check
