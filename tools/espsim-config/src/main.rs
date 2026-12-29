@@ -3,11 +3,13 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
+mod board;
 mod budget;
 mod codegen;
 mod config;
 mod tui;
 
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -112,6 +114,13 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Detect connected ESP32 serial ports (and optionally probe chip/flash/bootloader)
+    Detect {
+        #[arg(long)]
+        probe: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Build firmware using the saved configuration
     Build {
         #[arg(default_value = DEFAULT_CONFIG_PATH)]
@@ -119,10 +128,27 @@ enum Commands {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Flash firmware over USB using espflash
+    /// Flash firmware over USB using espflash (with esptool.py fallback)
     Flash {
         #[arg(default_value = DEFAULT_CONFIG_PATH)]
         path: PathBuf,
+        #[arg(long)]
+        port: Option<String>,
+        #[arg(long)]
+        build: bool,
+        #[arg(long)]
+        force: bool,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Factory reset board by erasing NVS (Wi-Fi, BLE bonds, pump/CGM state & history)
+    #[command(alias = "wipe-nvs")]
+    FactoryReset {
+        #[arg(long)]
+        port: Option<String>,
+        /// Skip interactive confirmation prompt
+        #[arg(short = 'y', long)]
+        yes: bool,
         #[arg(long)]
         dry_run: bool,
     },
@@ -297,6 +323,42 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Some(Commands::Detect { probe, json }) => {
+            let ports = board::detect_ports();
+            let probed = if probe {
+                ports.first().map(|p| board::probe_board(&p.port))
+            } else {
+                None
+            };
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "ports": ports,
+                        "probe": probed,
+                    }))?
+                );
+            } else if ports.is_empty() {
+                println!("No ESP32 serial ports found.");
+                println!("Hint: {}", board::BOOTLOADER_HINT);
+            } else {
+                for p in &ports {
+                    let tag = if p.is_espressif_usb_jtag {
+                        " [USB Serial/JTAG]"
+                    } else {
+                        ""
+                    };
+                    println!("{}  {}{tag}", p.port, p.description);
+                }
+                if let Some(info) = probed {
+                    println!("Probe {}: {}", info.port, info.detail);
+                    if let Some(hint) = info.hint {
+                        println!("Hint: {hint}");
+                    }
+                }
+            }
+            Ok(())
+        }
         Some(Commands::Build { path, dry_run }) => {
             let cfg = SimConfig::load(&path)?;
             let plan = codegen::build_plan(&cfg);
@@ -307,33 +369,76 @@ fn main() -> Result<()> {
                 println!("{}", plan.build_cmd);
                 return Ok(());
             }
-            let status = Command::new("bash")
-                .args(["-c", &plan.build_cmd])
-                .status()?;
-            if !status.success() {
-                bail!("cargo build failed");
-            }
-            Ok(())
+            board::run_build(&cfg)
         }
-        Some(Commands::Flash { path, dry_run }) => {
+        Some(Commands::Flash {
+            path,
+            port,
+            build,
+            force,
+            dry_run,
+        }) => {
             let cfg = SimConfig::load(&path)?;
             let plan = codegen::build_plan(&cfg);
-            if dry_run || which("espflash").is_none() || !Path::new("firmware/Cargo.toml").exists()
-            {
+            if dry_run || !Path::new("firmware/Cargo.toml").exists() {
                 println!("{}", plan.flash_cmd);
                 return Ok(());
             }
-            let status = Command::new("espflash")
-                .args([
-                    "flash",
-                    "--monitor",
-                    &format!("firmware/target/{}/release/espsim-firmware", plan.target),
-                ])
-                .status()?;
-            if !status.success() {
-                bail!("espflash failed");
+            let state = board::build_state(&cfg);
+            if build {
+                if state != board::BuildState::Current {
+                    board::run_build(&cfg)?;
+                }
+            } else {
+                match state {
+                    board::BuildState::Current => {}
+                    board::BuildState::Missing => {
+                        bail!(
+                            "Firmware ELF not found: {} (run `espsim-config build` or pass `--build`)",
+                            board::firmware_elf_path(&cfg).display()
+                        );
+                    }
+                    board::BuildState::Stale { built_features } if !force => {
+                        let prev = built_features.unwrap_or_else(|| "unknown".into());
+                        bail!(
+                            "Existing ELF was built for different features ({prev}) than {}. Run `espsim-config build`, pass `--build`, or pass `--force` to flash anyway.",
+                            path.display()
+                        );
+                    }
+                    board::BuildState::Stale { .. } => {}
+                    board::BuildState::Unstamped if !force => {
+                        eprintln!(
+                            "warning: ELF was built outside espsim-config and may not match {}; pass --build to rebuild first",
+                            path.display()
+                        );
+                    }
+                    board::BuildState::Unstamped => {}
+                }
             }
-            Ok(())
+            board::run_flash(&cfg, port.as_deref())
+        }
+        Some(Commands::FactoryReset { port, yes, dry_run }) => {
+            if dry_run {
+                println!("{}", board::factory_reset_cmd(port.as_deref()));
+                return Ok(());
+            }
+            if !yes {
+                let target = port.as_deref().unwrap_or("auto-detect");
+                print!(
+                    "Erase NVS ({}, {}) on {target}? This wipes saved Wi-Fi, BLE bonds, pump/CGM state, and history. [y/N]: ",
+                    board::NVS_OFFSET,
+                    board::NVS_SIZE
+                );
+                io::stdout().flush()?;
+                let mut line = String::new();
+                io::stdin().read_line(&mut line)?;
+                let ans = line.trim().to_ascii_lowercase();
+                if ans != "y" && ans != "yes" {
+                    println!("Cancelled.");
+                    return Ok(());
+                }
+            }
+            board::run_factory_reset(port.as_deref())
         }
         Some(Commands::Ota {
             host,
@@ -369,14 +474,6 @@ fn main() -> Result<()> {
             Ok(())
         }
     }
-}
-
-fn which(bin: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|dir| dir.join(bin))
-            .find(|p| p.is_file())
-    })
 }
 
 #[cfg(test)]
