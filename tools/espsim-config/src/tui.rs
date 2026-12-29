@@ -2,7 +2,7 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::io;
+use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
@@ -18,6 +18,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::{Frame, Terminal};
 
+use crate::board::{self, BoardProbe, DetectedPort};
 use crate::budget::{self, BudgetStatus};
 use crate::codegen;
 use crate::config::SimConfig;
@@ -164,12 +165,25 @@ struct App {
     selected: usize,
     preset_idx: usize,
     editing: Option<String>,
+    board_ports: Vec<DetectedPort>,
+    board_probe: Option<BoardProbe>,
+    board_hint: Option<String>,
     status: String,
     dirty: bool,
 }
 
 impl App {
+    #[cfg(test)]
     fn new(cfg: SimConfig, path: &Path) -> Self {
+        Self::with_ports(cfg, path, Vec::new())
+    }
+
+    fn with_ports(cfg: SimConfig, path: &Path, board_ports: Vec<DetectedPort>) -> Self {
+        let status = if let Some(p) = board_ports.first() {
+            format!("Loaded {} | board: {}", path.display(), p.port)
+        } else {
+            format!("Loaded {}", path.display())
+        };
         Self {
             cfg,
             path: path.to_path_buf(),
@@ -178,8 +192,46 @@ impl App {
             selected: 0,
             preset_idx: 0,
             editing: None,
-            status: format!("Loaded {}", path.display()),
+            board_ports,
+            board_probe: None,
+            board_hint: None,
+            status,
             dirty: false,
+        }
+    }
+
+    fn apply_probe(&mut self, probe: BoardProbe) {
+        if probe.ready {
+            self.board_hint = None;
+            if let Some(chip) = probe.chip {
+                if self.cfg.chip != chip {
+                    self.cfg.set_chip(chip);
+                    self.dirty = true;
+                }
+            }
+            self.status = format!("Probed {}: {}", probe.port, probe.detail);
+        } else {
+            self.board_hint = probe
+                .hint
+                .clone()
+                .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
+            self.status = format!("{}: {}", probe.port, probe.detail);
+        }
+        self.board_probe = Some(probe);
+    }
+
+    fn detect_and_probe(&mut self) {
+        self.board_ports = board::detect_ports();
+        if let Some(first) = self.board_ports.first().cloned() {
+            let probe = board::probe_board(&first.port);
+            self.apply_probe(probe);
+        } else {
+            self.board_probe = None;
+            self.board_hint = Some(format!(
+                "No ESP32 serial port detected. {}",
+                board::BOOTLOADER_HINT
+            ));
+            self.status = "No ESP32 board detected".into();
         }
     }
 
@@ -778,7 +830,8 @@ fn draw(frame: &mut Frame, app: &App) {
         .constraints([
             Constraint::Length(4),
             Constraint::Length(4),
-            Constraint::Length(6),
+            Constraint::Length(5),
+            Constraint::Length(5),
             Constraint::Min(4),
         ])
         .split(body[1]);
@@ -811,6 +864,40 @@ fn draw(frame: &mut Frame, app: &App) {
         ));
     frame.render_widget(ram_gauge, right[1]);
 
+    let mut board_lines = Vec::new();
+    if let Some(ref p) = app.board_probe {
+        let color = if p.ready { Color::Green } else { Color::Yellow };
+        board_lines.push(Line::from(Span::styled(
+            format!("{}: {}", p.port, p.detail),
+            Style::default().fg(color),
+        )));
+    } else if let Some(first) = app.board_ports.first() {
+        let tag = if first.is_espressif_usb_jtag {
+            " (USB JTAG)"
+        } else {
+            ""
+        };
+        board_lines.push(Line::from(Span::styled(
+            format!("{}{tag} — press d to probe", first.port),
+            Style::default().fg(Color::Cyan),
+        )));
+    } else {
+        board_lines.push(Line::from(Span::styled(
+            "No ESP32 detected — plug in USB & press d",
+            Style::default().fg(Color::DarkGray),
+        )));
+    }
+    if let Some(ref hint) = app.board_hint {
+        board_lines.push(Line::from(Span::styled(
+            hint.clone(),
+            Style::default().fg(Color::Yellow),
+        )));
+    }
+    let board_box = Paragraph::new(board_lines)
+        .wrap(Wrap { trim: false })
+        .block(Block::default().title("Board").borders(Borders::ALL));
+    frame.render_widget(board_box, right[2]);
+
     let feats = Paragraph::new(format!(
         "target: {}\nfeatures: {}",
         plan.target,
@@ -818,7 +905,7 @@ fn draw(frame: &mut Frame, app: &App) {
     ))
     .wrap(Wrap { trim: false })
     .block(Block::default().title("Cargo Build").borders(Borders::ALL));
-    frame.render_widget(feats, right[2]);
+    frame.render_widget(feats, right[3]);
 
     let mut msg_lines = Vec::new();
     for e in errors {
@@ -848,7 +935,7 @@ fn draw(frame: &mut Frame, app: &App) {
     let notes = Paragraph::new(msg_lines)
         .wrap(Wrap { trim: false })
         .block(Block::default().title("Diagnostics").borders(Borders::ALL));
-    frame.render_widget(notes, right[3]);
+    frame.render_widget(notes, right[4]);
 
     let help = if app.editing.is_some() {
         if matches!(
@@ -860,23 +947,47 @@ fn draw(frame: &mut Frame, app: &App) {
             "Enter: commit  Esc: cancel  Backspace: delete"
         }
     } else if app.screen != Screen::Main {
-        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  p: preset  s: save  q: quit"
+        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  d: detect  b: build  f: flash  s: save  q: quit"
     } else {
-        "↑/↓: move  Space/Enter: toggle/open  e/→: configure  p: preset  s: save  q: quit"
+        "↑/↓: move  Space/Enter: toggle  e: cfg  d: detect  b: build  f: flash  p: preset  s: save  q: quit"
     };
     let footer = Paragraph::new(format!("{help}   |   {}", app.status))
         .block(Block::default().borders(Borders::ALL));
     frame.render_widget(footer, outer[2]);
 }
 
+fn with_suspended_tui<F>(
+    terminal: &mut Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+    f: F,
+) -> Result<()>
+where
+    F: FnOnce() -> Result<()>,
+{
+    disable_raw_mode()?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+    terminal.show_cursor()?;
+
+    let res = f();
+    print!("\nPress Enter to return to configurator...");
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    let _ = io::stdin().lock().read_line(&mut line);
+
+    enable_raw_mode()?;
+    execute!(terminal.backend_mut(), EnterAlternateScreen)?;
+    terminal.clear()?;
+    res
+}
+
 pub fn run(cfg: SimConfig, path: &Path) -> Result<()> {
+    let ports = board::detect_ports();
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
     let backend = ratatui::backend::CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let res = run_loop(&mut terminal, App::new(cfg, path));
+    let res = run_loop(&mut terminal, App::with_ports(cfg, path, ports));
 
     disable_raw_mode()?;
     execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
@@ -923,6 +1034,61 @@ fn run_loop(
                 KeyCode::Right | KeyCode::Char('l') => app.edit_or_configure(false),
                 KeyCode::Char('p') => app.cycle_preset(),
                 KeyCode::Char('s') => app.save(),
+                KeyCode::Char('d') => app.detect_and_probe(),
+                KeyCode::Char('b') => {
+                    if app.dirty {
+                        app.save();
+                    }
+                    let (errors, _) = app.cfg.validate();
+                    let report = budget::estimate(&app.cfg);
+                    if !errors.is_empty()
+                        || report.flash_status == BudgetStatus::Overflow
+                        || report.ram_status == BudgetStatus::Overflow
+                    {
+                        app.status = "Fix validation/budget errors before building".into();
+                        continue;
+                    }
+                    let cfg = app.cfg.clone();
+                    match with_suspended_tui(terminal, || board::run_build(&cfg)) {
+                        Ok(()) => app.status = "Build succeeded".into(),
+                        Err(e) => {
+                            let msg = format!("{e:#}");
+                            app.board_hint = board::classify_error(&msg).map(|(_, h)| h);
+                            app.status = format!("Build failed: {e}");
+                        }
+                    }
+                }
+                KeyCode::Char('f') => {
+                    if app.dirty {
+                        app.save();
+                    }
+                    let (errors, _) = app.cfg.validate();
+                    if !errors.is_empty() {
+                        app.status = "Fix validation errors before flashing".into();
+                        continue;
+                    }
+                    let cfg = app.cfg.clone();
+                    let port = app.board_ports.first().map(|p| p.port.clone());
+                    let res = with_suspended_tui(terminal, || {
+                        if !board::firmware_elf_path(&cfg).exists() {
+                            board::run_build(&cfg)?;
+                        }
+                        board::run_flash(&cfg, port.as_deref())
+                    });
+                    match res {
+                        Ok(()) => {
+                            app.board_hint = None;
+                            app.status = "Flash succeeded".into();
+                        }
+                        Err(e) => {
+                            let msg = format!("{e:#}");
+                            app.board_hint = board::classify_error(&msg)
+                                .map(|(_, h)| h)
+                                .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
+                            app.status = format!("Flash failed: {e}");
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -1139,5 +1305,38 @@ mod tests {
             app.submenu_summary(Screen::ConfigureDisplay),
             "SDA 5, SCL 6"
         );
+    }
+
+    #[test]
+    fn apply_probe_syncs_chip_and_sets_bootloader_hint() {
+        let mut app = test_app(SimConfig::preset_all_s3());
+        assert_eq!(app.cfg.chip, Chip::Esp32S3);
+        assert!(!app.dirty);
+
+        app.apply_probe(BoardProbe {
+            port: "/dev/cu.usbmodem101".into(),
+            chip: Some(Chip::Esp32C3),
+            flash_mb: Some(4),
+            mac: Some("aa:bb:cc:dd:ee:ff".into()),
+            ready: true,
+            detail: "esp32c3, 4 MB flash".into(),
+            hint: None,
+        });
+        assert_eq!(app.cfg.chip, Chip::Esp32C3);
+        assert!(app.dirty);
+        assert!(app.board_hint.is_none());
+
+        app.apply_probe(BoardProbe {
+            port: "/dev/cu.usbmodem101".into(),
+            chip: None,
+            flash_mb: None,
+            mac: None,
+            ready: false,
+            detail: "Not ready to flash".into(),
+            hint: None,
+        });
+        let hint = app.board_hint.as_deref().unwrap_or("");
+        assert!(hint.contains("Hold BOOT"));
+        assert!(app.status.contains("Not ready to flash"));
     }
 }
