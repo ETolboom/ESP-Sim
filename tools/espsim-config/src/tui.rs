@@ -1171,9 +1171,9 @@ fn draw(frame: &mut Frame, app: &App) {
             "Enter: commit  Esc: cancel  Backspace: delete"
         }
     } else if app.screen != Screen::Main {
-        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  d: detect  b: build  f: flash  r: reset  s: save  q: quit"
+        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  d: detect  b: build  f: flash  w: wipe NVS  s: save  q: quit"
     } else {
-        "↑/↓: move  Space/Enter: toggle  e: cfg  d: detect  b: build  f: flash  r: reset  p: preset  s: save  q: quit"
+        "↑/↓: move  Space/Enter: toggle  e: cfg  d: detect  b: build  f: flash  w: wipe NVS  p: preset  s: save  q: quit"
     };
     let footer = Paragraph::new(format!("{help}   |   {}", app.status))
         .block(Block::default().borders(Borders::ALL));
@@ -1282,7 +1282,7 @@ fn run_loop(
                 KeyCode::Char('f') => {
                     app.open_confirm(ConfirmAction::Flash);
                 }
-                KeyCode::Char('r') => {
+                KeyCode::Char('w') => {
                     app.open_confirm(ConfirmAction::FactoryReset);
                 }
                 _ => {}
