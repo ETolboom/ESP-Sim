@@ -185,10 +185,9 @@ Compiled with `pump-dana` in `crates/espsim-dana`. Protocol framing, commands, a
 - **Simulated behavior:** status queries, basal profiles, temp basals (hourly plus 15/30-minute modes), step/extended/dual boluses, suspend/resume, refill and tube/cannula prime, alarms, delivery limits, review and event history.
 - **Persistence:** state is saved in NVS (`r_dana_v1`), keeping the newest 128 records/events across reboot.
 
-### Assumptions & unverified behaviors
+### Protocol assumptions (not verified against a real Dana-i pump)
 
-- **Active delivery over Bluetooth not yet tested:** BLE passkey pairing, reconnects, status, clock/timezone, refill, tube/cannula prime, suspend/resume, alarm refusal/recovery, review/event history, and reboot persistence have been verified on ESP32-S3; active bolus, temp basal, and extended/dual bolus delivery over BLE are not yet verified.
-- **Second-dose busy refusal:** behavior when a new bolus is requested while a dose is already running is assumed.
-- **Minimum tube prime:** assumed `4.00 U` clears the not-primed block; the lowest amount a real pump accepts is unverified.
+- **Second-dose busy refusal:** the simulator refuses a concurrent bolus with status code `0x04` (verified over BLE on ESP32-S3), but the exact status code a physical Dana-i returns is assumed.
+- **Minimum tube prime:** assumed `4.00 U` clears the not-primed block; the lowest amount a physical pump accepts is unverified.
 - **IOB curve:** approximated as a linear 4-hour decay rather than the pump's exact curve.
 - **Dana-i2 differences:** any protocol or behavior changes introduced by Dana-i2 are not modeled.
