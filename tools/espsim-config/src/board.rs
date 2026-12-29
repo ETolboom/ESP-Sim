@@ -64,6 +64,19 @@ fn find_bin(name: &str) -> Option<PathBuf> {
     None
 }
 
+fn find_rustup() -> Option<PathBuf> {
+    if let Some(home) = std::env::var_os("HOME") {
+        let cargo_rustup = PathBuf::from(home)
+            .join(".cargo")
+            .join("bin")
+            .join("rustup");
+        if cargo_rustup.is_file() {
+            return Some(cargo_rustup);
+        }
+    }
+    find_bin("rustup")
+}
+
 fn find_embuild_esptool() -> Option<(PathBuf, PathBuf)> {
     let base = Path::new("firmware/.embuild/espressif/python_env");
     let entries = fs::read_dir(base).ok()?;
@@ -235,6 +248,12 @@ pub fn classify_error(output: &str) -> Option<(FlashHintKind, String)> {
         return Some((
             FlashHintKind::MissingTool,
             "Missing `espflash`. Install via `cargo install espflash`.".into(),
+        ));
+    }
+    if low.contains("no such command: `+esp`") || low.contains("invoke `cargo` through `rustup`") {
+        return Some((
+            FlashHintKind::MissingTool,
+            "Cargo was invoked without `rustup` (e.g. Homebrew cargo). Ensure `rustup` is installed at ~/.cargo/bin/rustup with the `esp` toolchain (`cargo install espup && espup install`).".into(),
         ));
     }
     if low.contains("no such toolchain") || low.contains("toolchain 'esp' is not installed") {
@@ -467,7 +486,7 @@ pub fn check_prereqs() -> Vec<String> {
     if find_bin("espflash").is_none() {
         missing.push("Missing `espflash`. Run `cargo install espflash`.".into());
     }
-    if let Some(rustup) = find_bin("rustup") {
+    if let Some(rustup) = find_rustup() {
         if let Ok(out) = Command::new(rustup).args(["toolchain", "list"]).output() {
             let list = String::from_utf8_lossy(&out.stdout);
             if !list.lines().any(|l| l.starts_with("esp")) {
@@ -522,6 +541,11 @@ pub fn resolve_build_env(cfg: &SimConfig) -> BTreeMap<String, String> {
             }
         }
     }
+    if let Some(riscv_bin) = find_esp_dir("riscv32-esp-elf", "riscv32-esp-elf/bin") {
+        if riscv_bin.exists() {
+            path_parts.push(riscv_bin);
+        }
+    }
     if let Some(home) = std::env::var_os("HOME") {
         path_parts.push(PathBuf::from(home).join(".cargo/bin"));
     }
@@ -549,6 +573,55 @@ pub fn firmware_elf_path(cfg: &SimConfig) -> PathBuf {
     ))
 }
 
+pub fn build_stamp_path(cfg: &SimConfig) -> PathBuf {
+    PathBuf::from(format!(
+        "firmware/target/{}/release/espsim-firmware.espsim-stamp",
+        cfg.chip.target_triple()
+    ))
+}
+
+/// Deterministic fingerprint of the build configuration (excludes host paths).
+pub fn build_fingerprint(cfg: &SimConfig) -> String {
+    let plan = codegen::build_plan(cfg);
+    let mut out = String::new();
+    out.push_str(&format!("chip={}\n", plan.chip));
+    out.push_str(&format!("target={}\n", plan.target));
+    out.push_str(&format!("features={}\n", plan.features.join(",")));
+    for (k, v) in &plan.env {
+        out.push_str(&format!("env.{k}={v}\n"));
+    }
+    out
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildState {
+    Current,
+    Missing,
+    Stale { built_features: Option<String> },
+    Unstamped,
+}
+
+pub fn build_state_at(elf: &Path, stamp: &Path, cfg: &SimConfig) -> BuildState {
+    if !elf.is_file() {
+        return BuildState::Missing;
+    }
+    let Ok(existing) = fs::read_to_string(stamp) else {
+        return BuildState::Unstamped;
+    };
+    if existing == build_fingerprint(cfg) {
+        BuildState::Current
+    } else {
+        let built_features = existing
+            .lines()
+            .find_map(|line| line.strip_prefix("features=").map(String::from));
+        BuildState::Stale { built_features }
+    }
+}
+
+pub fn build_state(cfg: &SimConfig) -> BuildState {
+    build_state_at(&firmware_elf_path(cfg), &build_stamp_path(cfg), cfg)
+}
+
 fn partition_csv_for(cfg: &SimConfig) -> &'static str {
     match cfg.chip {
         Chip::Esp32S3 => "firmware/partitions.csv",
@@ -570,7 +643,7 @@ pub fn run_build(cfg: &SimConfig) -> Result<()> {
     }
     let plan = codegen::build_plan(cfg);
     let env = resolve_build_env(cfg);
-    let cargo = find_bin("cargo").unwrap_or_else(|| PathBuf::from("cargo"));
+    let rustup = find_rustup().context("Missing `rustup`. Install Rust via https://rustup.rs.")?;
 
     println!(
         "Building {} ({}) with features: {}",
@@ -579,20 +652,27 @@ pub fn run_build(cfg: &SimConfig) -> Result<()> {
         plan.features.join(",")
     );
 
-    let status = Command::new(cargo)
+    let status = Command::new(rustup)
         .current_dir("firmware")
-        .args(["+esp", "build", "--release", "--locked"])
+        .args(["run", "esp", "cargo", "build", "--release", "--locked"])
         .args(&plan.cargo_args)
         .envs(&env)
+        .env_remove("CARGO")
+        .env_remove("RUSTC")
+        .env_remove("RUSTDOC")
+        .env_remove("RUSTUP_TOOLCHAIN")
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
-        .context("failed to invoke cargo +esp build")?;
+        .context("failed to invoke `rustup run esp cargo build`")?;
 
     if !status.success() {
-        bail!("cargo +esp build failed (status {status})");
+        bail!("rustup run esp cargo build failed (status {status})");
     }
+    let stamp = build_stamp_path(cfg);
+    fs::write(&stamp, build_fingerprint(cfg))
+        .with_context(|| format!("failed to write build stamp {}", stamp.display()))?;
     println!("Build complete: {}", firmware_elf_path(cfg).display());
     Ok(())
 }
@@ -866,5 +946,58 @@ Flash size:        4MB
         let (k4, h4) = classify_error("error: linker `ldproxy` not found").expect("ldproxy hint");
         assert_eq!(k4, FlashHintKind::MissingTool);
         assert!(h4.contains("cargo install ldproxy"));
+    }
+
+    #[test]
+    fn classify_error_identifies_unwrapped_cargo_plus_esp() {
+        let (k, h) =
+            classify_error("error: no such command: `+esp`\nhelp: invoke `cargo` through `rustup`")
+                .expect("rustup hint");
+        assert_eq!(k, FlashHintKind::MissingTool);
+        assert!(h.contains("rustup"));
+    }
+
+    #[test]
+    fn build_fingerprint_changes_with_features_and_settings() {
+        let base = SimConfig::preset_all_s3();
+        let fp_base = build_fingerprint(&base);
+
+        let mut toggled = base.clone();
+        toggled.pumps.medtrum = false;
+        assert_ne!(build_fingerprint(&toggled), fp_base);
+
+        let mut retimed = base;
+        retimed.board.tz = "CET-1CEST".into();
+        assert_ne!(build_fingerprint(&retimed), fp_base);
+    }
+
+    #[test]
+    fn build_state_detects_missing_unstamped_current_and_stale() {
+        let dir =
+            std::env::temp_dir().join(format!("espsim-config-stamp-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let elf = dir.join("espsim-firmware");
+        let stamp = dir.join("espsim-firmware.espsim-stamp");
+
+        let cfg = SimConfig::preset_all_s3();
+        assert_eq!(build_state_at(&elf, &stamp, &cfg), BuildState::Missing);
+
+        fs::write(&elf, b"elf").unwrap();
+        assert_eq!(build_state_at(&elf, &stamp, &cfg), BuildState::Unstamped);
+
+        fs::write(&stamp, build_fingerprint(&cfg)).unwrap();
+        assert_eq!(build_state_at(&elf, &stamp, &cfg), BuildState::Current);
+
+        let mut other = cfg.clone();
+        other.pumps.tandem = false;
+        assert_eq!(
+            build_state_at(&elf, &stamp, &other),
+            BuildState::Stale {
+                built_features: Some(codegen::build_plan(&cfg).features.join(",")),
+            }
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -831,7 +831,7 @@ fn draw(frame: &mut Frame, app: &App) {
             Constraint::Length(4),
             Constraint::Length(4),
             Constraint::Length(5),
-            Constraint::Length(5),
+            Constraint::Length(6),
             Constraint::Min(4),
         ])
         .split(body[1]);
@@ -898,11 +898,20 @@ fn draw(frame: &mut Frame, app: &App) {
         .block(Block::default().title("Board").borders(Borders::ALL));
     frame.render_widget(board_box, right[2]);
 
-    let feats = Paragraph::new(format!(
-        "target: {}\nfeatures: {}",
-        plan.target,
-        plan.features.join(",")
-    ))
+    let (build_label, build_color) = match board::build_state(&app.cfg) {
+        board::BuildState::Current => ("build: up to date", Color::Green),
+        board::BuildState::Missing => ("build: not built (press b)", Color::Yellow),
+        board::BuildState::Stale { .. } => (
+            "build: stale — config changed (press b or f)",
+            Color::Yellow,
+        ),
+        board::BuildState::Unstamped => ("build: external ELF — will rebuild on f", Color::Yellow),
+    };
+    let feats = Paragraph::new(vec![
+        Line::from(format!("target: {}", plan.target)),
+        Line::from(format!("features: {}", plan.features.join(","))),
+        Line::from(Span::styled(build_label, Style::default().fg(build_color))),
+    ])
     .wrap(Wrap { trim: false })
     .block(Block::default().title("Cargo Build").borders(Borders::ALL));
     frame.render_widget(feats, right[3]);
@@ -1050,7 +1059,10 @@ fn run_loop(
                     }
                     let cfg = app.cfg.clone();
                     match with_suspended_tui(terminal, || board::run_build(&cfg)) {
-                        Ok(()) => app.status = "Build succeeded".into(),
+                        Ok(()) => {
+                            app.board_hint = None;
+                            app.status = "Build succeeded".into();
+                        }
                         Err(e) => {
                             let msg = format!("{e:#}");
                             app.board_hint = board::classify_error(&msg).map(|(_, h)| h);
@@ -1063,15 +1075,46 @@ fn run_loop(
                         app.save();
                     }
                     let (errors, _) = app.cfg.validate();
-                    if !errors.is_empty() {
-                        app.status = "Fix validation errors before flashing".into();
+                    let report = budget::estimate(&app.cfg);
+                    let needs_build = board::build_state(&app.cfg) != board::BuildState::Current;
+                    if !errors.is_empty()
+                        || (needs_build
+                            && (report.flash_status == BudgetStatus::Overflow
+                                || report.ram_status == BudgetStatus::Overflow))
+                    {
+                        app.status = "Fix validation/budget errors before flashing".into();
                         continue;
                     }
                     let cfg = app.cfg.clone();
                     let port = app.board_ports.first().map(|p| p.port.clone());
                     let res = with_suspended_tui(terminal, || {
-                        if !board::firmware_elf_path(&cfg).exists() {
-                            board::run_build(&cfg)?;
+                        match board::build_state(&cfg) {
+                            board::BuildState::Current => {}
+                            board::BuildState::Missing => {
+                                println!(
+                                    "No built firmware found for {}; building first...",
+                                    cfg.chip.as_str()
+                                );
+                                board::run_build(&cfg)?;
+                            }
+                            board::BuildState::Stale { built_features } => {
+                                if let Some(prev) = built_features {
+                                    println!(
+                                        "Existing ELF was built for different features ({prev}); rebuilding first..."
+                                    );
+                                } else {
+                                    println!(
+                                        "Existing ELF does not match current config; rebuilding first..."
+                                    );
+                                }
+                                board::run_build(&cfg)?;
+                            }
+                            board::BuildState::Unstamped => {
+                                println!(
+                                    "Existing ELF was built outside espsim-config; rebuilding to match current config..."
+                                );
+                                board::run_build(&cfg)?;
+                            }
                         }
                         board::run_flash(&cfg, port.as_deref())
                     });

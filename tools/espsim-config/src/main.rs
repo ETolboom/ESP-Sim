@@ -134,6 +134,10 @@ enum Commands {
         #[arg(long)]
         port: Option<String>,
         #[arg(long)]
+        build: bool,
+        #[arg(long)]
+        force: bool,
+        #[arg(long)]
         dry_run: bool,
     },
     /// Upload firmware over Wi-Fi via POST /ota
@@ -358,6 +362,8 @@ fn main() -> Result<()> {
         Some(Commands::Flash {
             path,
             port,
+            build,
+            force,
             dry_run,
         }) => {
             let cfg = SimConfig::load(&path)?;
@@ -365,6 +371,37 @@ fn main() -> Result<()> {
             if dry_run || !Path::new("firmware/Cargo.toml").exists() {
                 println!("{}", plan.flash_cmd);
                 return Ok(());
+            }
+            let state = board::build_state(&cfg);
+            if build {
+                if state != board::BuildState::Current {
+                    board::run_build(&cfg)?;
+                }
+            } else {
+                match state {
+                    board::BuildState::Current => {}
+                    board::BuildState::Missing => {
+                        bail!(
+                            "Firmware ELF not found: {} (run `espsim-config build` or pass `--build`)",
+                            board::firmware_elf_path(&cfg).display()
+                        );
+                    }
+                    board::BuildState::Stale { built_features } if !force => {
+                        let prev = built_features.unwrap_or_else(|| "unknown".into());
+                        bail!(
+                            "Existing ELF was built for different features ({prev}) than {}. Run `espsim-config build`, pass `--build`, or pass `--force` to flash anyway.",
+                            path.display()
+                        );
+                    }
+                    board::BuildState::Stale { .. } => {}
+                    board::BuildState::Unstamped if !force => {
+                        eprintln!(
+                            "warning: ELF was built outside espsim-config and may not match {}; pass --build to rebuild first",
+                            path.display()
+                        );
+                    }
+                    board::BuildState::Unstamped => {}
+                }
             }
             board::run_flash(&cfg, port.as_deref())
         }
