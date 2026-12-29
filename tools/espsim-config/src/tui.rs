@@ -12,10 +12,10 @@ use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
 use espsim_core::capabilities::Chip;
-use ratatui::layout::{Constraint, Direction, Layout};
+use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::{Frame, Terminal};
 
 use crate::board::{self, BoardProbe, DetectedPort};
@@ -157,6 +157,18 @@ enum Row {
     Item(ItemKind),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConfirmAction {
+    Build,
+    Flash,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ConfirmModal {
+    action: ConfirmAction,
+    yes_selected: bool,
+}
+
 struct App {
     cfg: SimConfig,
     path: PathBuf,
@@ -165,6 +177,7 @@ struct App {
     selected: usize,
     preset_idx: usize,
     editing: Option<String>,
+    confirm: Option<ConfirmModal>,
     board_ports: Vec<DetectedPort>,
     board_probe: Option<BoardProbe>,
     board_hint: Option<String>,
@@ -192,11 +205,73 @@ impl App {
             selected: 0,
             preset_idx: 0,
             editing: None,
+            confirm: None,
             board_ports,
             board_probe: None,
             board_hint: None,
             status,
             dirty: false,
+        }
+    }
+
+    fn open_confirm(&mut self, action: ConfirmAction) -> bool {
+        let (errors, _) = self.cfg.validate();
+        let report = budget::estimate(&self.cfg);
+        let overflow = report.flash_status == BudgetStatus::Overflow
+            || report.ram_status == BudgetStatus::Overflow;
+        match action {
+            ConfirmAction::Build => {
+                if !errors.is_empty() || overflow {
+                    self.status = "Fix validation/budget errors before building".into();
+                    return false;
+                }
+            }
+            ConfirmAction::Flash => {
+                let needs_build = board::build_state(&self.cfg) != board::BuildState::Current;
+                if !errors.is_empty() || (needs_build && overflow) {
+                    self.status = "Fix validation/budget errors before flashing".into();
+                    return false;
+                }
+            }
+        }
+        self.confirm = Some(ConfirmModal {
+            action,
+            yes_selected: true,
+        });
+        true
+    }
+
+    fn handle_confirm_key(&mut self, code: KeyCode) -> Option<ConfirmAction> {
+        let mut modal = self.confirm?;
+        match code {
+            KeyCode::Left
+            | KeyCode::Right
+            | KeyCode::Tab
+            | KeyCode::Char('h')
+            | KeyCode::Char('l') => {
+                modal.yes_selected = !modal.yes_selected;
+                self.confirm = Some(modal);
+                None
+            }
+            KeyCode::Char('y') | KeyCode::Char('Y') => {
+                self.confirm = None;
+                Some(modal.action)
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
+                self.confirm = None;
+                self.status = "Cancelled".into();
+                None
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                self.confirm = None;
+                if modal.yes_selected {
+                    Some(modal.action)
+                } else {
+                    self.status = "Cancelled".into();
+                    None
+                }
+            }
+            _ => None,
         }
     }
 
@@ -692,6 +767,107 @@ fn status_color(s: BudgetStatus) -> Color {
     }
 }
 
+fn centered_rect(max_width: u16, height: u16, area: Rect) -> Rect {
+    let w = max_width.min(area.width);
+    let h = height.min(area.height);
+    let x = area.x + area.width.saturating_sub(w) / 2;
+    let y = area.y + area.height.saturating_sub(h) / 2;
+    Rect::new(x, y, w, h)
+}
+
+fn draw_confirm_modal(
+    frame: &mut Frame,
+    app: &App,
+    modal: ConfirmModal,
+    plan: &codegen::BuildPlan,
+) {
+    let (title, border_color) = match modal.action {
+        ConfirmAction::Build => (" Confirm Build ", Color::Cyan),
+        ConfirmAction::Flash => (" Confirm Flash ", Color::Yellow),
+    };
+
+    let mut lines = Vec::new();
+    lines.push(Line::from(format!(
+        "chip: {} ({})",
+        app.cfg.chip.as_str(),
+        plan.target
+    )));
+    lines.push(Line::from(format!("features: {}", plan.features.join(","))));
+    if modal.action == ConfirmAction::Flash {
+        let port_label = app
+            .board_ports
+            .first()
+            .map(|p| p.port.as_str())
+            .unwrap_or("auto-detect");
+        lines.push(Line::from(format!("port: {port_label}")));
+        let note = match board::build_state(&app.cfg) {
+            board::BuildState::Current => "plan: flash existing ELF (NVS preserved)",
+            board::BuildState::Missing => "plan: build firmware first, then flash (NVS preserved)",
+            board::BuildState::Stale { .. } => {
+                "plan: rebuild (config changed), then flash (NVS preserved)"
+            }
+            board::BuildState::Unstamped => {
+                "plan: rebuild (external ELF), then flash (NVS preserved)"
+            }
+        };
+        lines.push(Line::from(Span::styled(
+            note,
+            Style::default().fg(Color::Gray),
+        )));
+    }
+    if app.dirty {
+        lines.push(Line::from(Span::styled(
+            format!("Unsaved changes will be saved to {}.", app.path.display()),
+            Style::default().fg(Color::Yellow),
+        )));
+    }
+    lines.push(Line::from(""));
+
+    let yes_style = if modal.yes_selected {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Green)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::DarkGray)
+    };
+    let no_style = if !modal.yes_selected {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Red)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::DarkGray)
+    };
+    lines.push(
+        Line::from(vec![
+            Span::styled(" [ Yes ] ", yes_style),
+            Span::raw("    "),
+            Span::styled(" [ No ] ", no_style),
+        ])
+        .alignment(Alignment::Center),
+    );
+    lines.push(Line::from(""));
+    lines.push(
+        Line::from(Span::styled(
+            "←/→/Tab: select   Enter: confirm   y/n   Esc: cancel",
+            Style::default().fg(Color::DarkGray),
+        ))
+        .alignment(Alignment::Center),
+    );
+
+    let height = (lines.len() as u16).saturating_add(2);
+    let area = centered_rect(64, height, frame.area());
+    frame.render_widget(Clear, area);
+    let popup = Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+        Block::default()
+            .title(title)
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(border_color)),
+    );
+    frame.render_widget(popup, area);
+}
+
 fn draw(frame: &mut Frame, app: &App) {
     let outer = Layout::default()
         .direction(Direction::Vertical)
@@ -946,7 +1122,9 @@ fn draw(frame: &mut Frame, app: &App) {
         .block(Block::default().title("Diagnostics").borders(Borders::ALL));
     frame.render_widget(notes, right[4]);
 
-    let help = if app.editing.is_some() {
+    let help = if app.confirm.is_some() {
+        "←/→/Tab: choose Yes/No  Enter: confirm  y: yes  n/Esc: cancel"
+    } else if app.editing.is_some() {
         if matches!(
             app.current_item(),
             Some(ItemKind::Field(Field::AirReplayPath))
@@ -963,6 +1141,10 @@ fn draw(frame: &mut Frame, app: &App) {
     let footer = Paragraph::new(format!("{help}   |   {}", app.status))
         .block(Block::default().borders(Borders::ALL));
     frame.render_widget(footer, outer[2]);
+
+    if let Some(modal) = app.confirm {
+        draw_confirm_modal(frame, app, modal, &plan);
+    }
 }
 
 fn with_suspended_tui<F>(
@@ -1026,6 +1208,18 @@ fn run_loop(
                 }
                 continue;
             }
+            if app.confirm.is_some() {
+                if let Some(action) = app.handle_confirm_key(key.code) {
+                    if app.dirty {
+                        app.save();
+                    }
+                    match action {
+                        ConfirmAction::Build => execute_build(terminal, &mut app),
+                        ConfirmAction::Flash => execute_flash(terminal, &mut app),
+                    }
+                }
+                continue;
+            }
             match key.code {
                 KeyCode::Char('q') => break,
                 KeyCode::Esc => {
@@ -1045,98 +1239,84 @@ fn run_loop(
                 KeyCode::Char('s') => app.save(),
                 KeyCode::Char('d') => app.detect_and_probe(),
                 KeyCode::Char('b') => {
-                    if app.dirty {
-                        app.save();
-                    }
-                    let (errors, _) = app.cfg.validate();
-                    let report = budget::estimate(&app.cfg);
-                    if !errors.is_empty()
-                        || report.flash_status == BudgetStatus::Overflow
-                        || report.ram_status == BudgetStatus::Overflow
-                    {
-                        app.status = "Fix validation/budget errors before building".into();
-                        continue;
-                    }
-                    let cfg = app.cfg.clone();
-                    match with_suspended_tui(terminal, || board::run_build(&cfg)) {
-                        Ok(()) => {
-                            app.board_hint = None;
-                            app.status = "Build succeeded".into();
-                        }
-                        Err(e) => {
-                            let msg = format!("{e:#}");
-                            app.board_hint = board::classify_error(&msg).map(|(_, h)| h);
-                            app.status = format!("Build failed: {e}");
-                        }
-                    }
+                    app.open_confirm(ConfirmAction::Build);
                 }
                 KeyCode::Char('f') => {
-                    if app.dirty {
-                        app.save();
-                    }
-                    let (errors, _) = app.cfg.validate();
-                    let report = budget::estimate(&app.cfg);
-                    let needs_build = board::build_state(&app.cfg) != board::BuildState::Current;
-                    if !errors.is_empty()
-                        || (needs_build
-                            && (report.flash_status == BudgetStatus::Overflow
-                                || report.ram_status == BudgetStatus::Overflow))
-                    {
-                        app.status = "Fix validation/budget errors before flashing".into();
-                        continue;
-                    }
-                    let cfg = app.cfg.clone();
-                    let port = app.board_ports.first().map(|p| p.port.clone());
-                    let res = with_suspended_tui(terminal, || {
-                        match board::build_state(&cfg) {
-                            board::BuildState::Current => {}
-                            board::BuildState::Missing => {
-                                println!(
-                                    "No built firmware found for {}; building first...",
-                                    cfg.chip.as_str()
-                                );
-                                board::run_build(&cfg)?;
-                            }
-                            board::BuildState::Stale { built_features } => {
-                                if let Some(prev) = built_features {
-                                    println!(
-                                        "Existing ELF was built for different features ({prev}); rebuilding first..."
-                                    );
-                                } else {
-                                    println!(
-                                        "Existing ELF does not match current config; rebuilding first..."
-                                    );
-                                }
-                                board::run_build(&cfg)?;
-                            }
-                            board::BuildState::Unstamped => {
-                                println!(
-                                    "Existing ELF was built outside espsim-config; rebuilding to match current config..."
-                                );
-                                board::run_build(&cfg)?;
-                            }
-                        }
-                        board::run_flash(&cfg, port.as_deref())
-                    });
-                    match res {
-                        Ok(()) => {
-                            app.board_hint = None;
-                            app.status = "Flash succeeded".into();
-                        }
-                        Err(e) => {
-                            let msg = format!("{e:#}");
-                            app.board_hint = board::classify_error(&msg)
-                                .map(|(_, h)| h)
-                                .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
-                            app.status = format!("Flash failed: {e}");
-                        }
-                    }
+                    app.open_confirm(ConfirmAction::Flash);
                 }
                 _ => {}
             }
         }
     }
     Ok(())
+}
+
+fn execute_build(
+    terminal: &mut Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+) {
+    let cfg = app.cfg.clone();
+    match with_suspended_tui(terminal, || board::run_build(&cfg)) {
+        Ok(()) => {
+            app.board_hint = None;
+            app.status = "Build succeeded".into();
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            app.board_hint = board::classify_error(&msg).map(|(_, h)| h);
+            app.status = format!("Build failed: {e}");
+        }
+    }
+}
+
+fn execute_flash(
+    terminal: &mut Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+) {
+    let cfg = app.cfg.clone();
+    let port = app.board_ports.first().map(|p| p.port.clone());
+    let res = with_suspended_tui(terminal, || {
+        match board::build_state(&cfg) {
+            board::BuildState::Current => {}
+            board::BuildState::Missing => {
+                println!(
+                    "No built firmware found for {}; building first...",
+                    cfg.chip.as_str()
+                );
+                board::run_build(&cfg)?;
+            }
+            board::BuildState::Stale { built_features } => {
+                if let Some(prev) = built_features {
+                    println!(
+                        "Existing ELF was built for different features ({prev}); rebuilding first..."
+                    );
+                } else {
+                    println!("Existing ELF does not match current config; rebuilding first...");
+                }
+                board::run_build(&cfg)?;
+            }
+            board::BuildState::Unstamped => {
+                println!(
+                    "Existing ELF was built outside espsim-config; rebuilding to match current config..."
+                );
+                board::run_build(&cfg)?;
+            }
+        }
+        board::run_flash(&cfg, port.as_deref())
+    });
+    match res {
+        Ok(()) => {
+            app.board_hint = None;
+            app.status = "Flash succeeded".into();
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            app.board_hint = board::classify_error(&msg)
+                .map(|(_, h)| h)
+                .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
+            app.status = format!("Flash failed: {e}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1381,5 +1561,68 @@ mod tests {
         let hint = app.board_hint.as_deref().unwrap_or("");
         assert!(hint.contains("Hold BOOT"));
         assert!(app.status.contains("Not ready to flash"));
+    }
+
+    #[test]
+    fn confirm_modal_validates_and_handles_yes_no_keys() {
+        let mut invalid = test_app(SimConfig::preset_all_s3());
+        invalid.cfg.board.ap_password = "short".into();
+        assert!(!invalid.open_confirm(ConfirmAction::Build));
+        assert!(invalid.confirm.is_none());
+        assert!(invalid.status.contains("validation/budget"));
+        assert!(!invalid.open_confirm(ConfirmAction::Flash));
+        assert!(invalid.confirm.is_none());
+
+        let mut app = test_app(SimConfig::preset_all_s3());
+        assert!(app.open_confirm(ConfirmAction::Build));
+        assert_eq!(
+            app.confirm,
+            Some(ConfirmModal {
+                action: ConfirmAction::Build,
+                yes_selected: true,
+            })
+        );
+        // Toggle to No and cancel with Enter.
+        assert_eq!(app.handle_confirm_key(KeyCode::Right), None);
+        assert!(!app.confirm.unwrap().yes_selected);
+        assert_eq!(app.handle_confirm_key(KeyCode::Enter), None);
+        assert!(app.confirm.is_none());
+        assert_eq!(app.status, "Cancelled");
+
+        // Toggle Left/Tab and confirm with Enter.
+        assert!(app.open_confirm(ConfirmAction::Flash));
+        assert_eq!(app.handle_confirm_key(KeyCode::Tab), None);
+        assert!(!app.confirm.unwrap().yes_selected);
+        assert_eq!(app.handle_confirm_key(KeyCode::Left), None);
+        assert!(app.confirm.unwrap().yes_selected);
+        assert_eq!(
+            app.handle_confirm_key(KeyCode::Enter),
+            Some(ConfirmAction::Flash)
+        );
+        assert!(app.confirm.is_none());
+
+        // Shortcuts y / n / Esc.
+        assert!(app.open_confirm(ConfirmAction::Build));
+        assert_eq!(
+            app.handle_confirm_key(KeyCode::Char('y')),
+            Some(ConfirmAction::Build)
+        );
+        assert!(app.open_confirm(ConfirmAction::Flash));
+        assert_eq!(app.handle_confirm_key(KeyCode::Char('n')), None);
+        assert!(app.confirm.is_none());
+        assert!(app.open_confirm(ConfirmAction::Flash));
+        assert_eq!(app.handle_confirm_key(KeyCode::Esc), None);
+        assert!(app.confirm.is_none());
+    }
+
+    #[test]
+    fn centered_rect_clamps_to_small_area() {
+        let big = Rect::new(0, 0, 120, 40);
+        let r = centered_rect(64, 10, big);
+        assert_eq!(r, Rect::new(28, 15, 64, 10));
+
+        let small = Rect::new(2, 1, 30, 6);
+        let rs = centered_rect(64, 10, small);
+        assert_eq!(rs, Rect::new(2, 1, 30, 6));
     }
 }
