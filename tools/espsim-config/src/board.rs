@@ -17,6 +17,8 @@ use crate::config::SimConfig;
 
 pub const BOOTLOADER_HINT: &str =
     "Board is not in bootloader mode. Hold BOOT, tap RST (or EN), release BOOT (or replug USB), then retry.";
+pub const NVS_OFFSET: &str = "0x9000";
+pub const NVS_SIZE: &str = "0x6000";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DetectedPort {
@@ -886,6 +888,117 @@ pub fn run_flash(cfg: &SimConfig, explicit_port: Option<&str>) -> Result<()> {
     bail!("flashing {port} failed");
 }
 
+/// Printable `espflash erase-region` command targeting the NVS partition.
+pub fn factory_reset_cmd(port: Option<&str>) -> String {
+    match port {
+        Some(p) => format!(
+            "espflash erase-region --port {p} --non-interactive --before usb-reset --after watchdog-reset {NVS_OFFSET} {NVS_SIZE}"
+        ),
+        None => format!(
+            "espflash erase-region --non-interactive --before usb-reset --after watchdog-reset {NVS_OFFSET} {NVS_SIZE}"
+        ),
+    }
+}
+
+fn erase_nvs_via_esptool(port: &str) -> Result<()> {
+    let (py, esptool) =
+        find_embuild_esptool().context("esptool.py not found under firmware/.embuild/")?;
+    let out = Command::new(&py)
+        .arg(&esptool)
+        .args([
+            "--port",
+            port,
+            "-b",
+            "921600",
+            "--before",
+            "usb_reset",
+            "--after",
+            "watchdog_reset",
+            "erase_region",
+            NVS_OFFSET,
+            NVS_SIZE,
+        ])
+        .output()
+        .context("failed to run esptool.py erase_region")?;
+    let combined = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if out.status.success() {
+        print!("{combined}");
+        println!("Factory reset complete (NVS wiped; board rebooting fresh).");
+        return Ok(());
+    }
+    eprintln!("{combined}");
+    if let Some((_, hint)) = classify_error(&combined) {
+        eprintln!("\nHINT: {hint}");
+    }
+    bail!("esptool.py erase_region failed");
+}
+
+/// Erase only the NVS partition (`0x9000`, `0x6000`), wiping saved Wi-Fi,
+/// BLE bonds, selected pump/CGM, device state, and history while keeping firmware.
+pub fn run_factory_reset(explicit_port: Option<&str>) -> Result<()> {
+    let port = match explicit_port {
+        Some(p) => p.to_string(),
+        None => {
+            let ports = detect_ports();
+            if ports.is_empty() {
+                eprintln!("\nHINT: No serial ports found. Connect the ESP32 via USB data cable.");
+                eprintln!("HINT: {BOOTLOADER_HINT}");
+                bail!("no ESP32 serial port detected");
+            }
+            ports[0].port.clone()
+        }
+    };
+
+    println!("Factory reset: erasing NVS ({NVS_OFFSET}, {NVS_SIZE}) on {port}...");
+    if let Some(espflash) = find_bin("espflash") {
+        let out = Command::new(&espflash)
+            .args([
+                "erase-region",
+                "--port",
+                &port,
+                "--non-interactive",
+                "--before",
+                "usb-reset",
+                "--after",
+                "watchdog-reset",
+                NVS_OFFSET,
+                NVS_SIZE,
+            ])
+            .output()
+            .context("failed to run espflash erase-region")?;
+
+        let combined = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if out.status.success() {
+            print!("{combined}");
+            println!("Factory reset complete (NVS wiped; board rebooting fresh).");
+            return Ok(());
+        }
+
+        eprintln!("{combined}");
+        if let Some((kind, hint)) = classify_error(&combined) {
+            if kind == FlashHintKind::MacSerialEio && find_embuild_esptool().is_some() {
+                println!("espflash hit a serial error; falling back to esptool.py...");
+                return erase_nvs_via_esptool(&port);
+            }
+            eprintln!("\nHINT: {hint}");
+        }
+        bail!("factory reset on {port} failed");
+    }
+
+    if find_embuild_esptool().is_some() {
+        return erase_nvs_via_esptool(&port);
+    }
+    bail!("Missing `espflash`. Install via `cargo install espflash`.");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -999,5 +1112,17 @@ Flash size:        4MB
         );
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn factory_reset_cmd_targets_nvs_region() {
+        let auto = factory_reset_cmd(None);
+        assert!(auto.contains("erase-region"));
+        assert!(auto.contains("0x9000 0x6000"));
+        assert!(!auto.contains("--port"));
+
+        let explicit = factory_reset_cmd(Some("/dev/cu.usbmodem101"));
+        assert!(explicit.contains("--port /dev/cu.usbmodem101"));
+        assert!(explicit.contains("0x9000 0x6000"));
     }
 }

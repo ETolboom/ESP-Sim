@@ -161,6 +161,7 @@ enum Row {
 enum ConfirmAction {
     Build,
     Flash,
+    FactoryReset,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -215,6 +216,13 @@ impl App {
     }
 
     fn open_confirm(&mut self, action: ConfirmAction) -> bool {
+        if action == ConfirmAction::FactoryReset {
+            self.confirm = Some(ConfirmModal {
+                action,
+                yes_selected: false,
+            });
+            return true;
+        }
         let (errors, _) = self.cfg.validate();
         let report = budget::estimate(&self.cfg);
         let overflow = report.flash_status == BudgetStatus::Overflow
@@ -233,6 +241,7 @@ impl App {
                     return false;
                 }
             }
+            ConfirmAction::FactoryReset => unreachable!(),
         }
         self.confirm = Some(ConfirmModal {
             action,
@@ -784,42 +793,70 @@ fn draw_confirm_modal(
     let (title, border_color) = match modal.action {
         ConfirmAction::Build => (" Confirm Build ", Color::Cyan),
         ConfirmAction::Flash => (" Confirm Flash ", Color::Yellow),
+        ConfirmAction::FactoryReset => (" Confirm Factory Reset (Wipe NVS) ", Color::Red),
     };
 
     let mut lines = Vec::new();
-    lines.push(Line::from(format!(
-        "chip: {} ({})",
-        app.cfg.chip.as_str(),
-        plan.target
-    )));
-    lines.push(Line::from(format!("features: {}", plan.features.join(","))));
-    if modal.action == ConfirmAction::Flash {
-        let port_label = app
-            .board_ports
-            .first()
-            .map(|p| p.port.as_str())
-            .unwrap_or("auto-detect");
-        lines.push(Line::from(format!("port: {port_label}")));
-        let note = match board::build_state(&app.cfg) {
-            board::BuildState::Current => "plan: flash existing ELF (NVS preserved)",
-            board::BuildState::Missing => "plan: build firmware first, then flash (NVS preserved)",
-            board::BuildState::Stale { .. } => {
-                "plan: rebuild (config changed), then flash (NVS preserved)"
+    match modal.action {
+        ConfirmAction::FactoryReset => {
+            let port_label = app
+                .board_ports
+                .first()
+                .map(|p| p.port.as_str())
+                .unwrap_or("auto-detect");
+            lines.push(Line::from(format!("port: {port_label}")));
+            lines.push(Line::from(format!(
+                "region: nvs ({}, {} / 24 KB)",
+                board::NVS_OFFSET,
+                board::NVS_SIZE
+            )));
+            lines.push(Line::from(Span::styled(
+                "Erases saved Wi-Fi credentials, BLE bonds, selected pump/CGM, device state, and history.",
+                Style::default().fg(Color::Yellow),
+            )));
+            lines.push(Line::from(Span::styled(
+                "Firmware stays installed; the board will reboot fresh.",
+                Style::default().fg(Color::Gray),
+            )));
+        }
+        ConfirmAction::Build | ConfirmAction::Flash => {
+            lines.push(Line::from(format!(
+                "chip: {} ({})",
+                app.cfg.chip.as_str(),
+                plan.target
+            )));
+            lines.push(Line::from(format!("features: {}", plan.features.join(","))));
+            if modal.action == ConfirmAction::Flash {
+                let port_label = app
+                    .board_ports
+                    .first()
+                    .map(|p| p.port.as_str())
+                    .unwrap_or("auto-detect");
+                lines.push(Line::from(format!("port: {port_label}")));
+                let note = match board::build_state(&app.cfg) {
+                    board::BuildState::Current => "plan: flash existing ELF (NVS preserved)",
+                    board::BuildState::Missing => {
+                        "plan: build firmware first, then flash (NVS preserved)"
+                    }
+                    board::BuildState::Stale { .. } => {
+                        "plan: rebuild (config changed), then flash (NVS preserved)"
+                    }
+                    board::BuildState::Unstamped => {
+                        "plan: rebuild (external ELF), then flash (NVS preserved)"
+                    }
+                };
+                lines.push(Line::from(Span::styled(
+                    note,
+                    Style::default().fg(Color::Gray),
+                )));
             }
-            board::BuildState::Unstamped => {
-                "plan: rebuild (external ELF), then flash (NVS preserved)"
+            if app.dirty {
+                lines.push(Line::from(Span::styled(
+                    format!("Unsaved changes will be saved to {}.", app.path.display()),
+                    Style::default().fg(Color::Yellow),
+                )));
             }
-        };
-        lines.push(Line::from(Span::styled(
-            note,
-            Style::default().fg(Color::Gray),
-        )));
-    }
-    if app.dirty {
-        lines.push(Line::from(Span::styled(
-            format!("Unsaved changes will be saved to {}.", app.path.display()),
-            Style::default().fg(Color::Yellow),
-        )));
+        }
     }
     lines.push(Line::from(""));
 
@@ -1134,9 +1171,9 @@ fn draw(frame: &mut Frame, app: &App) {
             "Enter: commit  Esc: cancel  Backspace: delete"
         }
     } else if app.screen != Screen::Main {
-        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  d: detect  b: build  f: flash  s: save  q: quit"
+        "↑/↓: move  Space/Enter/e: edit  ←/Esc: back  d: detect  b: build  f: flash  r: reset  s: save  q: quit"
     } else {
-        "↑/↓: move  Space/Enter: toggle  e: cfg  d: detect  b: build  f: flash  p: preset  s: save  q: quit"
+        "↑/↓: move  Space/Enter: toggle  e: cfg  d: detect  b: build  f: flash  r: reset  p: preset  s: save  q: quit"
     };
     let footer = Paragraph::new(format!("{help}   |   {}", app.status))
         .block(Block::default().borders(Borders::ALL));
@@ -1210,12 +1247,13 @@ fn run_loop(
             }
             if app.confirm.is_some() {
                 if let Some(action) = app.handle_confirm_key(key.code) {
-                    if app.dirty {
+                    if action != ConfirmAction::FactoryReset && app.dirty {
                         app.save();
                     }
                     match action {
                         ConfirmAction::Build => execute_build(terminal, &mut app),
                         ConfirmAction::Flash => execute_flash(terminal, &mut app),
+                        ConfirmAction::FactoryReset => execute_factory_reset(terminal, &mut app),
                     }
                 }
                 continue;
@@ -1243,6 +1281,9 @@ fn run_loop(
                 }
                 KeyCode::Char('f') => {
                     app.open_confirm(ConfirmAction::Flash);
+                }
+                KeyCode::Char('r') => {
+                    app.open_confirm(ConfirmAction::FactoryReset);
                 }
                 _ => {}
             }
@@ -1315,6 +1356,27 @@ fn execute_flash(
                 .map(|(_, h)| h)
                 .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
             app.status = format!("Flash failed: {e}");
+        }
+    }
+}
+
+fn execute_factory_reset(
+    terminal: &mut Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+) {
+    let port = app.board_ports.first().map(|p| p.port.clone());
+    let res = with_suspended_tui(terminal, || board::run_factory_reset(port.as_deref()));
+    match res {
+        Ok(()) => {
+            app.board_hint = None;
+            app.status = "Factory reset complete (NVS wiped)".into();
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            app.board_hint = board::classify_error(&msg)
+                .map(|(_, h)| h)
+                .or_else(|| Some(board::BOOTLOADER_HINT.to_string()));
+            app.status = format!("Factory reset failed: {e}");
         }
     }
 }
@@ -1613,6 +1675,34 @@ mod tests {
         assert!(app.open_confirm(ConfirmAction::Flash));
         assert_eq!(app.handle_confirm_key(KeyCode::Esc), None);
         assert!(app.confirm.is_none());
+    }
+
+    #[test]
+    fn factory_reset_modal_defaults_to_no_and_ignores_config_errors() {
+        let mut invalid = test_app(SimConfig::preset_all_s3());
+        invalid.cfg.board.ap_password = "short".into();
+        assert!(invalid.open_confirm(ConfirmAction::FactoryReset));
+        assert_eq!(
+            invalid.confirm,
+            Some(ConfirmModal {
+                action: ConfirmAction::FactoryReset,
+                yes_selected: false,
+            })
+        );
+        // Pressing Enter immediately cancels because No is selected by default.
+        assert_eq!(invalid.handle_confirm_key(KeyCode::Enter), None);
+        assert!(invalid.confirm.is_none());
+        assert_eq!(invalid.status, "Cancelled");
+
+        // Re-open, move to Yes, and confirm.
+        assert!(invalid.open_confirm(ConfirmAction::FactoryReset));
+        assert_eq!(invalid.handle_confirm_key(KeyCode::Tab), None);
+        assert!(invalid.confirm.unwrap().yes_selected);
+        assert_eq!(
+            invalid.handle_confirm_key(KeyCode::Enter),
+            Some(ConfirmAction::FactoryReset)
+        );
+        assert!(invalid.confirm.is_none());
     }
 
     #[test]

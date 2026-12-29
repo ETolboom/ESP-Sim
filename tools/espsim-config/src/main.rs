@@ -9,6 +9,7 @@ mod codegen;
 mod config;
 mod tui;
 
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -137,6 +138,17 @@ enum Commands {
         build: bool,
         #[arg(long)]
         force: bool,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Factory reset board by erasing NVS (Wi-Fi, BLE bonds, pump/CGM state & history)
+    #[command(alias = "wipe-nvs")]
+    FactoryReset {
+        #[arg(long)]
+        port: Option<String>,
+        /// Skip interactive confirmation prompt
+        #[arg(short = 'y', long)]
+        yes: bool,
         #[arg(long)]
         dry_run: bool,
     },
@@ -404,6 +416,29 @@ fn main() -> Result<()> {
                 }
             }
             board::run_flash(&cfg, port.as_deref())
+        }
+        Some(Commands::FactoryReset { port, yes, dry_run }) => {
+            if dry_run {
+                println!("{}", board::factory_reset_cmd(port.as_deref()));
+                return Ok(());
+            }
+            if !yes {
+                let target = port.as_deref().unwrap_or("auto-detect");
+                print!(
+                    "Erase NVS ({}, {}) on {target}? This wipes saved Wi-Fi, BLE bonds, pump/CGM state, and history. [y/N]: ",
+                    board::NVS_OFFSET,
+                    board::NVS_SIZE
+                );
+                io::stdout().flush()?;
+                let mut line = String::new();
+                io::stdin().read_line(&mut line)?;
+                let ans = line.trim().to_ascii_lowercase();
+                if ans != "y" && ans != "yes" {
+                    println!("Cancelled.");
+                    return Ok(());
+                }
+            }
+            board::run_factory_reset(port.as_deref())
         }
         Some(Commands::Ota {
             host,
