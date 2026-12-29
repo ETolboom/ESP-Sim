@@ -187,7 +187,7 @@ Compiled with `pump-dana` in `crates/espsim-dana`. Protocol framing, commands, a
 
 ### Assumptions & unverified behaviors
 
-- **Not yet tested over a real Bluetooth link** (verified at the protocol/host level only).
+- **Active delivery over Bluetooth not yet tested:** BLE passkey pairing, reconnects, status, clock/timezone, refill, tube/cannula prime, suspend/resume, alarm refusal/recovery, review/event history, and reboot persistence have been verified on ESP32-S3; active bolus, temp basal, and extended/dual bolus delivery over BLE are not yet verified.
 - **Second-dose busy refusal:** behavior when a new bolus is requested while a dose is already running is assumed.
 - **Minimum tube prime:** assumed `4.00 U` clears the not-primed block; the lowest amount a real pump accepts is unverified.
 - **IOB curve:** approximated as a linear 4-hour decay rather than the pump's exact curve.

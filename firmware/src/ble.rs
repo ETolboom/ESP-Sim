@@ -1145,10 +1145,7 @@ fn build_dana_services() -> *const sys::ble_gatt_svc_def {
         sys::ble_gatt_chr_def {
             uuid: &DANA_WRITE_UUID.u,
             access_cb: Some(dana_write_access),
-            flags: (sys::BLE_GATT_CHR_F_WRITE
-                | sys::BLE_GATT_CHR_F_WRITE_NO_RSP
-                | sys::BLE_GATT_CHR_F_WRITE_ENC
-                | sys::BLE_GATT_CHR_F_WRITE_AUTHEN) as u16,
+            flags: (sys::BLE_GATT_CHR_F_WRITE | sys::BLE_GATT_CHR_F_WRITE_NO_RSP) as u16,
             val_handle: std::ptr::addr_of_mut!(DANA_WRITE_HANDLE),
             ..Default::default()
         },
@@ -2454,6 +2451,9 @@ extern "C" fn dana_gap_event(event: *mut sys::ble_gap_event, _arg: *mut c_void) 
                     ec.conn_handle,
                     ec.status == 0,
                 );
+            }
+            sys::BLE_GAP_EVENT_MTU => {
+                log::info!("ble: Dana-i MTU {}", ev.__bindgen_anon_1.mtu.value);
             }
             sys::BLE_GAP_EVENT_PASSKEY_ACTION => {
                 let pk = ev.__bindgen_anon_1.passkey;
